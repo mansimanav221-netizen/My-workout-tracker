@@ -31,6 +31,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--text);min
 .ba{background:#f39c12;color:#fff}
 .bgh{background:#f0f0f0;color:#666}
 .bo{background:transparent;border:2px dashed #ddd;color:#999}
+.bred{background:#e74c3c;color:#fff}
 .wr{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid var(--border)}
 .wr:last-of-type{border-bottom:none}
 .wi{width:36px;height:36px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#f7f7f7;border-radius:9px;font-size:1.15rem}
@@ -55,12 +56,12 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--text);min
 .mpopinn p{font-size:.88rem;color:#777;line-height:1.6;margin-bottom:20px}
 .cal-hr{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
 .cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.cc{aspect-ratio:1;border-radius:8px;border:1.5px solid var(--border);font-family:"DM Sans",sans-serif;font-size:.68rem;cursor:pointer;color:#333;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;line-height:1.2;transition:all .15s}
+.cc{aspect-ratio:1;border-radius:8px;border:1.5px solid var(--border);font-family:"DM Sans",sans-serif;font-size:.65rem;cursor:pointer;color:#333;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;line-height:1.2;transition:all .15s}
 .cc.hp{color:#fff;border-color:transparent}
 .cc.dn::after{content:"✓";position:absolute;top:1px;right:2px;font-size:8px;font-weight:900}
 .cc.pt::after{content:"◑";position:absolute;top:1px;right:2px;font-size:8px}
 .cc.emp{border-color:transparent;cursor:default;background:transparent}
-.ccd{font-size:.74rem;font-weight:700}
+.ccd{font-size:.72rem;font-weight:700}
 .ccc{font-size:.5rem;opacity:.85}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mitem{background:#f9f9f9;border-radius:10px;padding:10px 12px}
@@ -83,11 +84,52 @@ input:focus{outline:none;border-color:var(--p)}
 .saf{text-align:center;font-size:.71rem;color:var(--muted);line-height:1.8;padding:16px}
 .saf strong{color:#e74c3c}
 .olbanner{background:#fff3cd;border:1px solid #ffc107;border-radius:10px;padding:10px 12px;font-size:.78rem;color:#856404;margin-bottom:12px}
+.splitref{background:#f9f9f9;border-radius:10px;padding:10px 14px;font-size:.78rem;color:#555;line-height:2}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
+// ═══════════════════════════════════════════
+// WORKOUT SPLIT
+// Day 1-2: Rest (period)
+// Then repeating 7-day block:
+// 1=Legs, 2=Arms, 3=HighCardio, 4=Rest, 5=Arms+Abs, 6=LightCardio, 7=Rest
+// ═══════════════════════════════════════════
+var SPLIT = [
+  null,          // placeholder index 0
+  "rest",        // day 1 - period rest
+  "rest",        // day 2 - period rest
+  "legs",        // day 3
+  "arms",        // day 4
+  "hicardio",   // day 5
+  "rest",        // day 6
+  "armsabs",     // day 7
+  "locardio",    // day 8
+  "rest",        // day 9
+  "legs",        // day 10
+  "arms",        // day 11
+  "hicardio",   // day 12
+  "rest",        // day 13
+  "armsabs",     // day 14
+  "locardio",    // day 15
+  "rest",        // day 16
+  "legs",        // day 17
+  "arms",        // day 18
+  "hicardio",   // day 19
+  "rest",        // day 20
+  "armsabs",     // day 21
+  "locardio",    // day 22
+  "rest",        // day 23
+  "legs",        // day 24
+  "arms",        // day 25
+  "hicardio",   // day 26
+  "rest",        // day 27
+  "armsabs",     // day 28
+  "locardio",    // day 29
+  "rest"         // day 30
+];
+
 var PHASES = {
   menstrual:{l:"Menstruation",c:"#c0392b",lt:"#fdecea"},
   follicular:{l:"Follicular",c:"#27ae60",lt:"#eafaf1"},
@@ -103,18 +145,18 @@ var MFIELDS = ["weight","waist","hips","arms","thighs","calves","ankles","wrists
 var MLABELS = {weight:"Weight (kg)",waist:"Waist (cm)",hips:"Hips (cm)",arms:"Arms (cm)",thighs:"Thighs (cm)",calves:"Calves (cm)",ankles:"Ankles (cm)",wrists:"Wrists (cm)",lowerBelly:"Lower Belly (cm)",upperBelly:"Upper Belly (cm)",neck:"Neck (cm)",chest:"Chest (cm)"};
 
 var VIDS = {
-  walk1:{i:"🚶",n:"Heart Healthy 1 Mile Walk",d:"Walk at Home - Gentle",l:"https://youtu.be/u08lo0bESJc"},
-  walk3:{i:"🚶",n:"3 Mile Heart Association Walk",d:"Walk at Home - 45 min",l:"https://youtu.be/DYuw4f1c4xs"},
+  walk1:{i:"🚶",n:"Heart Healthy 1 Mile Walk",d:"Walk at Home - Gentle cardio",l:"https://youtu.be/u08lo0bESJc"},
+  walk3:{i:"🚶",n:"3 Mile Heart Association Walk",d:"Walk at Home - 45 min cardio",l:"https://youtu.be/DYuw4f1c4xs"},
   arms:{i:"💪",n:"20-Min Standing Arm Workout",d:"fitbymik - No pushups",l:"https://youtu.be/M5LcX_dpL34"},
   abs:{i:"🔥",n:"10-Min Standing Abs Workout",d:"fitbymik - One dumbbell",l:"https://youtu.be/KVt_uBX-XQw"}
 };
 
 var LEG_MOVES = [
-  {name:"Standing Side Leg Raises",desc:"Stand tall, hold wall for balance. Lift leg straight out to side, no higher than hip. Slow and controlled.",sets:"3 sets x 15 reps each side - rest 30 sec"},
-  {name:"Standing Rear Kickbacks",desc:"Hold support, tilt slightly forward. Kick leg straight back - small range, squeeze glute at top. Do not swing or arch back.",sets:"3 sets x 15 reps each side - rest 30 sec"},
-  {name:"Inner Thigh Standing Pulses",desc:"Feet wider than hip width. Pulse one knee gently inward, squeezing inner thigh. Keep movement small.",sets:"3 sets x 20 pulses each side - rest 20 sec"},
-  {name:"Calf Raises",desc:"Feet hip width. Rise onto toes slowly, hold 1 second at top, lower slowly. Hold chair for balance.",sets:"3 sets x 20 reps - rest 20 sec"},
-  {name:"Standing Hip Abduction Hold",desc:"Lift one leg out to side and HOLD for 10 seconds. Lower slowly. Builds hip stability without impact.",sets:"3 holds x 10 sec each side - rest 20 sec"}
+  {name:"1. Standing Side Leg Raises",desc:"Stand next to wall, hold for balance. Lift one leg straight out to the side, no higher than hip height. Hold 1 second at top, lower slowly. Keep body upright, do not lean.",sets:"3 sets x 15 reps each side - rest 30 sec"},
+  {name:"2. Standing Rear Kickbacks",desc:"Hold wall, lean very slightly forward. Push leg straight back behind you - small movement only. Squeeze glute at the top. Do not arch your back or swing the leg.",sets:"3 sets x 15 reps each side - rest 30 sec"},
+  {name:"3. Inner Thigh Standing Pulses",desc:"Feet wider than hips. Shift weight to one leg. Lift other leg slightly inward and do tiny quick pulses squeezing inner thigh. Movement is very small.",sets:"3 sets x 20 pulses each side - rest 20 sec"},
+  {name:"4. Calf Raises",desc:"Feet hip width apart, hold wall lightly. Rise up onto tiptoes slowly, hold 1 second at top, lower back down slowly. Simple but very effective for toning calves.",sets:"3 sets x 20 reps - rest 20 sec"},
+  {name:"5. Hip Abduction Hold",desc:"Stand tall, hold wall. Lift one leg straight out to the side - no higher than hip height. Instead of lowering straight away, HOLD it there for 10 seconds. You will feel your outer hip working. Lower slowly.",sets:"3 holds x 10 sec each side - rest 20 sec"}
 ];
 
 var WARMUP = ["Shoulder rolls - 10 forward, 10 back","Neck rolls - slow, 5 each direction","Ankle circles - 10 each foot","Arm circles - 10 small, 10 large each arm","March in place - 1 minute, knees low"];
@@ -129,10 +171,17 @@ var AFFS = {
 };
 
 var MILESTONES = [7,14,21,30,60,90];
-var MMSGS = {7:"One full week of showing up. That is not nothing - that is everything.",14:"Two weeks. Your body is already changing. Keep going.",21:"21 days. This is where habits form. You built one.",30:"30 days. One full cycle of consistency. You are different now.",60:"60 days. Two months of showing up for yourself. Incredible.",90:"90 days. This is not a routine anymore. This is who you are."};
+var MMSGS = {
+  7:"One full week of showing up. That is not nothing - that is everything.",
+  14:"Two weeks. Your body is already changing. Keep going.",
+  21:"21 days. This is where habits form. You built one.",
+  30:"30 days. One full cycle of consistency. You are different now.",
+  60:"60 days. Two months of showing up for yourself. Incredible.",
+  90:"90 days. This is not a routine anymore. This is who you are."
+};
 
 // STORAGE
-var K = {CS:"wt3_cs",DN:"wt3_dn",PT:"wt3_pt",SK:"wt3_sk",MD:"wt3_md",EN:"wt3_en",MS:"wt3_ms",IT:"wt3_it",MG:"wt3_mg",HI:"wt3_hi",SM:"wt3_sm"};
+var K = {CS:"wt4_cs",DN:"wt4_dn",PT:"wt4_pt",SK:"wt4_sk",MD:"wt4_md",EN:"wt4_en",MS:"wt4_ms",IT:"wt4_it",MG:"wt4_mg",HI:"wt4_hi",SM:"wt4_sm"};
 function lsGet(k,fb){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch(e){return fb;}}
 function lsSave(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 
@@ -148,55 +197,82 @@ function getHour(){return new Date().getHours();}
 function greet(){var h=getHour();if(h<12)return"Good morning";if(h<17)return"Good afternoon";return"Good evening";}
 function getMonday(d){var day=d.getDay();var diff=d.getDate()-day+(day===0?-6:1);var m=new Date(d);m.setDate(diff);return m;}
 
-// PHASE
-function getPhase(d){if(d<=3)return"menstrual";if(d<=12)return"follicular";if(d<=15)return"ovulation";if(d<=21)return"lutealEarly";return"lutealLate";}
+// PHASE (based on cycle day)
+function getPhase(cd){
+  if(cd<=3)return"menstrual";
+  if(cd<=12)return"follicular";
+  if(cd<=15)return"ovulation";
+  if(cd<=21)return"lutealEarly";
+  return"lutealLate";
+}
 
-// WORKOUT SPLIT (7-day rotating)
-function getSplit(cd){return((cd-1)%7)+1;}
-function getWorkout(cd,phase){
-  var split=getSplit(cd);
-  var heavy=["follicular","ovulation","lutealEarly"].indexOf(phase)>=0;
-  var kg=heavy?"2kg":"1kg";
-  if(split===1)return{type:"workout",focus:"Arms",vids:[{v:VIDS.arms,kg:kg}],tip:"Slow your reps - 3 counts down, 1 up. Makes "+kg+" feel twice as hard."};
-  if(split===2)return{type:"workout",focus:"High Cardio",vids:[{v:VIDS.walk3,kg:null}],tip:phase==="ovulation"?"Peak energy - push your pace the full 45 mins!":"Steady pace, consistent effort. Full 3 miles today."};
-  if(split===3)return{type:"legs",focus:"Legs"};
-  if(split===4)return{type:"rest",note:"Rest day. Recovery is where your muscles actually grow. This is productive."};
-  if(split===5)return{type:"workout",focus:"Arms + Abs",vids:[{v:VIDS.arms,kg:kg},{v:VIDS.abs,kg:kg}],tip:"Arms then abs back to back. Add 5 pulse reps at end of each move."};
-  if(split===6)return{type:"workout",focus:"Cardio",vids:[{v:VIDS.walk1,kg:null}],tip:"Gentle cardio day. 1 mile, easy pace, focus on breathing."};
-  return{type:"rest",note:"Rest day. Two rest days per week keeps you sustainable for months."};
+// GET WORKOUT FOR CYCLE DAY
+function getWorkout(cd, phase){
+  // cd goes 1-30, then wraps. Get split type.
+  var idx = cd <= 30 ? cd : ((cd-1)%30)+1;
+  var splitType = SPLIT[idx] || "rest";
+  var heavy = ["follicular","ovulation","lutealEarly"].indexOf(phase) >= 0;
+  var kg = heavy ? "2kg" : "1kg";
+
+  if(splitType === "rest"){
+    var note = idx <= 2
+      ? "Period rest day. Your body is working hard. Hydrate, stay warm, be kind to yourself."
+      : "Rest day. Recovery is where your muscles grow. This is productive.";
+    return{type:"rest", note:note};
+  }
+  if(splitType === "legs"){
+    return{type:"legs", focus:"Legs"};
+  }
+  if(splitType === "arms"){
+    return{type:"workout", focus:"Arms", vids:[{v:VIDS.arms,kg:kg}],
+      tip:"Slow your reps - 3 counts down, 1 up. Makes "+kg+" feel twice as hard. Add 5 pulses at the end of each move."};
+  }
+  if(splitType === "hicardio"){
+    return{type:"workout", focus:"High Cardio",vids:[{v:VIDS.walk3,kg:null}],
+      tip: phase==="ovulation"?"Peak energy day - push your pace the full 45 mins!":"Steady pace, consistent effort. Full 3 miles today."};
+  }
+  if(splitType === "armsabs"){
+    return{type:"workout", focus:"Arms + Abs", vids:[{v:VIDS.arms,kg:kg},{v:VIDS.abs,kg:kg}],
+      tip:"Arms then abs back to back. "+kg+" throughout. Add 5 pulse reps at end of each abs move."};
+  }
+  if(splitType === "locardio"){
+    return{type:"workout", focus:"Light Cardio", vids:[{v:VIDS.walk1,kg:null}],
+      tip:"Gentle 1 mile walk. Easy pace, focus on breathing. Well deserved after this week."};
+  }
+  return{type:"rest", note:"Rest day."};
 }
 
 // STATE
 var S = {
-  cs: lsGet(K.CS,null),
-  dn: new Set(lsGet(K.DN,[])),
-  pt: new Set(lsGet(K.PT,[])),
-  sk: lsGet(K.SK,{c:0,l:0}),
-  mood: lsGet(K.MD,{}),
-  energy: lsGet(K.EN,{}),
-  meas: lsGet(K.MS,[]),
-  intentions: lsGet(K.IT,{}),
-  goal: lsGet(K.MG,20),
-  history: lsGet(K.HI,[]),
-  seenMs: new Set(lsGet(K.SM,[])),
+  cs: lsGet(K.CS, null),
+  dn: new Set(lsGet(K.DN, [])),
+  pt: new Set(lsGet(K.PT, [])),
+  sk: lsGet(K.SK, {c:0,l:0}),
+  mood: lsGet(K.MD, {}),
+  energy: lsGet(K.EN, {}),
+  meas: lsGet(K.MS, []),
+  intentions: lsGet(K.IT, {}),
+  goal: lsGet(K.MG, 20),
+  history: lsGet(K.HI, []),
+  seenMs: new Set(lsGet(K.SM, [])),
   tab: "today",
   selDate: null,
   pendingMs: null
 };
 
-// CYCLE DAY
+// CYCLE DAY (wraps at 30)
 function cycleDay(date){
-  if(!S.cs)return null;
-  var diff=dayDiff(parseDate(S.cs),date)+1;
-  if(diff<1)return null;
-  return((diff-1)%30)+1;
+  if(!S.cs) return null;
+  var diff = dayDiff(parseDate(S.cs), date) + 1;
+  if(diff < 1) return null;
+  return ((diff-1) % 30) + 1;
 }
 function calDate(cd){return new Date(parseDate(S.cs).getTime()+(cd-1)*86400000);}
 
 // STREAK
 function calcStreak(){
-  var all=new Set([].concat([...S.dn],[...S.pt]));
-  var sorted=[...all].map(function(s){return parseDate(s);}).sort(function(a,b){return a-b;});
+  var all = new Set([].concat([...S.dn],[...S.pt]));
+  var sorted = [...all].map(function(s){return parseDate(s);}).sort(function(a,b){return a-b;});
   if(!sorted.length){S.sk={c:0,l:0};return;}
   var l=1,c=1,i;
   for(i=1;i<sorted.length;i++){
@@ -212,520 +288,511 @@ function calcStreak(){
   }
 }
 
-// OVERLOAD CHECK
-function showOverload(){
-  if(!S.cs)return false;
-  var dayIn=dayDiff(parseDate(S.cs),today())+1;
-  return dayIn>=28&&dayIn<=31;
-}
-
 // MONTH STATS
 function monthStats(){
-  if(!S.cs)return null;
-  var start=parseDate(S.cs);
+  if(!S.cs) return null;
+  var start = parseDate(S.cs);
   var done=0,partial=0,legs=0,arms=0,cardio=0,absD=0;
   for(var i=0;i<30;i++){
-    var dt=new Date(start.getTime()+i*86400000);
-    var ds=toStr(dt);
-    var cd=i+1;
+    var dt = new Date(start.getTime()+i*86400000);
+    var ds = toStr(dt);
+    var cd = i+1;
     if(S.dn.has(ds)||S.pt.has(ds)){
-      var wk=getWorkout(cd,getPhase(cd));
-      if(wk.type==="legs")legs++;
+      var wk = getWorkout(cd, getPhase(cd));
+      if(wk.type==="legs") legs++;
       else if(wk.type==="workout"){
         done++;
-        if(wk.focus==="Arms")arms++;
-        else if(wk.focus==="High Cardio"||wk.focus==="Cardio")cardio++;
+        if(wk.focus==="Arms") arms++;
+        else if(wk.focus.indexOf("Cardio")>=0) cardio++;
         else if(wk.focus==="Arms + Abs"){arms++;absD++;}
       }
-      if(S.pt.has(ds))partial++;
+      if(S.pt.has(ds)) partial++;
     }
   }
   return{done:done,partial:partial,legs:legs,arms:arms,cardio:cardio,abs:absD};
 }
 
+// OVERLOAD CHECK
+function showOverload(){
+  if(!S.cs) return false;
+  var dayIn = dayDiff(parseDate(S.cs),today())+1;
+  return dayIn>=28&&dayIn<=31;
+}
+
 // RENDER
 function render(){
-  var app=document.getElementById("app");
+  var app = document.getElementById("app");
   if(!S.cs){renderSetup(app);return;}
   calcStreak();
-  var t=today();
-  var cd=cycleDay(t);
-  var phase=getPhase(cd);
-  var p=PHASES[phase];
-  document.documentElement.style.setProperty("--p",p.c);
+  var t = today();
+  var cd = cycleDay(t);
+  var phase = getPhase(cd);
+  var p = PHASES[phase];
 
-  var tabLabels={today:"Today",calendar:"Calendar",measurements:"Measure",progress:"Progress",settings:"Settings"};
-  var tabs=["today","calendar","measurements","progress","settings"];
+  var tabLabels = {today:"Today",calendar:"Calendar",measurements:"Measure",progress:"Progress",settings:"Settings"};
+  var tabs = ["today","calendar","measurements","progress","settings"];
 
-  var topHtml="<div class='topbar'>";
-  topHtml+="<div><div style='font-size:.72rem;color:var(--muted)'>"+greet()+", Mansi</div><h1>My Workout</h1></div>";
-  topHtml+="<div style='text-align:right'><div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(t)+"</div>";
-  topHtml+="<div style='font-size:.8rem;font-weight:700;color:"+p.c+"'>Day "+cd+" - "+p.l+"</div></div>";
-  topHtml+="</div>";
-
-  var tabHtml="<div class='tabs'>";
+  var html = "<div class='topbar'>";
+  html += "<div><div style='font-size:.72rem;color:var(--muted)'>"+greet()+", Mansi</div><h1>My Workout</h1></div>";
+  html += "<div style='text-align:right'><div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(t)+"</div>";
+  html += "<div style='font-size:.8rem;font-weight:700;color:"+p.c+"'>Day "+cd+" - "+p.l+"</div></div></div>";
+  html += "<div class='tabs'>";
   for(var ti=0;ti<tabs.length;ti++){
-    tabHtml+="<div class='tab"+(S.tab===tabs[ti]?" on":"")+"' onclick='setTab(\""+tabs[ti]+"\")'>"+tabLabels[tabs[ti]]+"</div>";
+    html += "<div class='tab"+(S.tab===tabs[ti]?" on":"")+"' onclick='setTab(\""+tabs[ti]+"\")'>"+tabLabels[tabs[ti]]+"</div>";
   }
-  tabHtml+="</div>";
+  html += "</div>";
+  app.innerHTML = html;
 
-  app.innerHTML=topHtml+tabHtml;
-
-  var pageDiv=document.createElement("div");
+  var wrap = document.createElement("div");
   for(var pi=0;pi<tabs.length;pi++){
-    var pg=document.createElement("div");
-    pg.className="pg"+(S.tab===tabs[pi]?" on":"");
-    pg.id="pg-"+tabs[pi];
+    var pg = document.createElement("div");
+    pg.className = "pg"+(S.tab===tabs[pi]?" on":"");
+    pg.id = "pg-"+tabs[pi];
     if(S.tab===tabs[pi]){
-      if(tabs[pi]==="today")pg.innerHTML=buildToday();
-      else if(tabs[pi]==="calendar")pg.innerHTML=buildCalendar();
-      else if(tabs[pi]==="measurements")pg.innerHTML=buildMeasurements();
-      else if(tabs[pi]==="progress")pg.innerHTML=buildProgress();
-      else if(tabs[pi]==="settings")pg.innerHTML=buildSettings();
+      if(tabs[pi]==="today") pg.innerHTML = buildToday();
+      else if(tabs[pi]==="calendar") pg.innerHTML = buildCalendar();
+      else if(tabs[pi]==="measurements") pg.innerHTML = buildMeasurements();
+      else if(tabs[pi]==="progress") pg.innerHTML = buildProgress();
+      else if(tabs[pi]==="settings") pg.innerHTML = buildSettings();
     }
-    pageDiv.appendChild(pg);
+    wrap.appendChild(pg);
   }
-  app.appendChild(pageDiv);
+  app.appendChild(wrap);
 
   if(S.pendingMs){
-    var ms=S.pendingMs;
-    S.pendingMs=null;
-    var pop=document.createElement("div");
-    pop.className="mpop";
-    pop.innerHTML="<div class='mpopinn'><div style='font-size:3rem;margin-bottom:12px'>🏆</div><h2>"+ms+" Day Streak!</h2><p>"+MMSGS[ms]+"</p><button class='btn bg' onclick='this.closest(\".mpop\").remove()'>Keep Going 💪</button></div>";
+    var ms = S.pendingMs;
+    S.pendingMs = null;
+    var pop = document.createElement("div");
+    pop.className = "mpop";
+    pop.innerHTML = "<div class='mpopinn'><div style='font-size:3rem;margin-bottom:12px'>🏆</div><h2>"+ms+" Day Streak!</h2><p>"+MMSGS[ms]+"</p><button class='btn bg' onclick='this.closest(\".mpop\").remove()'>Keep Going 💪</button></div>";
     app.appendChild(pop);
   }
-
-  if(S.tab==="progress"){
-    drawChart();
-  }
+  if(S.tab==="progress") setTimeout(drawChart, 100);
 }
 
 // BUILD TODAY
 function buildToday(){
-  var t=today();
-  var ts=toStr(t);
-  var cd=cycleDay(t);
-  var phase=getPhase(cd);
-  var p=PHASES[phase];
-  var wk=getWorkout(cd,phase);
-  var isDone=S.dn.has(ts);
-  var isPart=S.pt.has(ts);
-  var affIdx=cd%AFFS[phase].length;
-  var aff=AFFS[phase][affIdx];
-  var focusLabel=wk.type==="rest"?"Recovery":wk.type==="legs"?"Tone Legs":wk.focus;
-  var dayTypeLabel=wk.type==="rest"?"🌿 Rest Day":wk.type==="legs"?"🦵 Leg Day":"💪 "+wk.focus+" Day";
-
-  var out="";
+  var t = today();
+  var ts = toStr(t);
+  var cd = cycleDay(t);
+  var phase = getPhase(cd);
+  var p = PHASES[phase];
+  var wk = getWorkout(cd, phase);
+  var isDone = S.dn.has(ts);
+  var isPart = S.pt.has(ts);
+  var aff = AFFS[phase][cd % AFFS[phase].length];
+  var focusLabel = wk.type==="rest"?"Recovery":wk.type==="legs"?"Tone Legs":wk.focus;
+  var dayTypeLabel = wk.type==="rest"?"🌿 Rest Day":wk.type==="legs"?"🦵 Leg Day":"💪 "+wk.focus;
+  var out = "";
 
   // Banner
-  out+="<div class='bnr' style='background:"+p.c+"'>";
-  out+="<div style='display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px'>";
-  out+="<div><div style='font-size:.78rem;opacity:.85'>Day "+cd+" of 30</div>";
-  out+="<div style='font-family:DM Serif Display,serif;font-size:1.8rem;line-height:1;margin-bottom:2px'>"+p.l+"</div>";
-  out+="<div style='font-size:.76rem;opacity:.8'>"+dayTypeLabel+"</div></div>";
-  out+="<div><div style='background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:700'>"+focusLabel+"</div></div>";
-  out+="</div>";
-  out+="<div style='font-style:italic;font-size:.8rem;opacity:.9;line-height:1.5;border-top:1px solid rgba(255,255,255,.2);padding-top:8px;margin-top:4px'>\""+aff+"\"</div>";
-  out+="</div>";
+  out += "<div class='bnr' style='background:"+p.c+"'>";
+  out += "<div style='display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px'>";
+  out += "<div><div style='font-size:.78rem;opacity:.85'>Day "+cd+" of 30</div>";
+  out += "<div style='font-family:DM Serif Display,serif;font-size:1.8rem;line-height:1;margin-bottom:2px'>"+p.l+"</div>";
+  out += "<div style='font-size:.76rem;opacity:.8'>"+dayTypeLabel+"</div></div>";
+  out += "<div style='background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:700'>"+focusLabel+"</div>";
+  out += "</div>";
+  out += "<div style='font-style:italic;font-size:.8rem;opacity:.9;line-height:1.5;border-top:1px solid rgba(255,255,255,.2);padding-top:8px;margin-top:4px'>\""+aff+"\"</div>";
+  out += "</div>";
 
   // Stats
-  out+="<div class='s3'>";
-  out+="<div class='sc'><div style='font-size:1.2rem;margin-bottom:3px'>🔥</div><div class='sv' style='color:#e67e22'>"+S.sk.c+"</div><div class='sl'>Streak</div></div>";
-  out+="<div class='sc'><div style='font-size:1.2rem;margin-bottom:3px'>🏆</div><div class='sv' style='color:#f39c12'>"+S.sk.l+"</div><div class='sl'>Best</div></div>";
-  out+="<div class='sc'><div style='font-size:1.2rem;margin-bottom:3px'>📅</div><div class='sv' style='color:"+p.c+"'>"+cd+"</div><div class='sl'>Cycle Day</div></div>";
-  out+="</div>";
+  out += "<div class='s3'>";
+  out += "<div class='sc'><div style='font-size:1.2rem;margin-bottom:3px'>🔥</div><div class='sv' style='color:#e67e22'>"+S.sk.c+"</div><div class='sl'>Streak</div></div>";
+  out += "<div class='sc'><div style='font-size:1.2rem;margin-bottom:3px'>🏆</div><div class='sv' style='color:#f39c12'>"+S.sk.l+"</div><div class='sl'>Best</div></div>";
+  out += "<div class='sc'><div style='font-size:1.2rem;margin-bottom:3px'>📅</div><div class='sv' style='color:"+p.c+"'>"+cd+"</div><div class='sl'>Cycle Day</div></div>";
+  out += "</div>";
 
-  // Overload nudge
   if(showOverload()){
-    out+="<div class='olbanner'>💡 <strong>4-week milestone!</strong> Try slowing your arm reps to 4 counts down - progress without new weights.</div>";
+    out += "<div class='olbanner'>💡 <strong>4-week milestone!</strong> Try slowing arm reps to 4 counts down - progress without new weights.</div>";
   }
 
-  // Done / partial banner
   if(isDone){
-    out+="<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449'>✅ Day "+cd+" completed - amazing work, Mansi!</div>";
+    out += "<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449'>✅ Day "+cd+" completed - amazing work, Mansi!</div>";
   } else if(isPart){
-    out+="<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608'>◑ You showed up today - that counts!</div>";
+    out += "<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608'>◑ You showed up today - that counts!</div>";
   }
+
+  // Period started button
+  out += "<button class='btn bred' onclick='newCycleToday()'>🩸 My period started today</button>";
 
   // Warm up
-  out+="<div class='card'><div class='lbl'>🔥 Warm Up First (2 mins)</div>";
+  out += "<div class='card'><div class='lbl'>🔥 Warm Up First (2 mins)</div>";
   for(var wi=0;wi<WARMUP.length;wi++){
-    out+="<div style='font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border);color:#555'>· "+WARMUP[wi]+"</div>";
+    out += "<div style='font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border);color:#555'>"+WARMUP[wi]+"</div>";
   }
-  out+="</div>";
+  out += "</div>";
 
   // Workout
   if(wk.type==="rest"){
-    out+="<div class='card' style='text-align:center;padding:28px 20px'>";
-    out+="<div style='font-size:2.8rem;margin-bottom:8px'>🌿</div>";
-    out+="<div style='font-family:DM Serif Display,serif;font-size:1.3rem;margin-bottom:8px'>Rest Day</div>";
-    out+="<div style='font-size:.82rem;color:#777;line-height:1.7'>"+wk.note+"</div></div>";
+    out += "<div class='card' style='text-align:center;padding:28px 20px'>";
+    out += "<div style='font-size:2.8rem;margin-bottom:8px'>🌿</div>";
+    out += "<div style='font-family:DM Serif Display,serif;font-size:1.3rem;margin-bottom:8px'>Rest Day</div>";
+    out += "<div style='font-size:.82rem;color:#777;line-height:1.7'>"+wk.note+"</div></div>";
   } else if(wk.type==="legs"){
-    out+="<div class='card'><div class='lbl'>🦵 Leg Day - Ankle Weights - Hip Safe</div>";
-    out+="<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276;font-size:.76rem'>Hold wall for balance on all moves. Never lift leg past hip height.</div>";
+    out += "<div class='card'><div class='lbl'>🦵 Leg Day - Ankle Weights - Hip Safe</div>";
+    out += "<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276;font-size:.76rem'>Hold wall for balance on all moves. Never lift leg past hip height. Small range is safer and more effective.</div>";
     for(var li=0;li<LEG_MOVES.length;li++){
-      var lm=LEG_MOVES[li];
-      out+="<div class='lmove'><h4>"+lm.name+"</h4><p>"+lm.desc+"</p><div class='sets'>"+lm.sets+"</div></div>";
+      var lm = LEG_MOVES[li];
+      out += "<div class='lmove'><h4>"+lm.name+"</h4><p>"+lm.desc+"</p><div class='sets'>"+lm.sets+"</div></div>";
     }
-    out+="</div>";
+    out += "</div>";
   } else {
-    out+="<div class='card'><div class='lbl'>Today's Workout"+(wk.vids.length>1?"s":"")+"</div>";
+    out += "<div class='card'><div class='lbl'>Today's Workout"+(wk.vids.length>1?"s":"")+"</div>";
     for(var vi=0;vi<wk.vids.length;vi++){
-      var vitem=wk.vids[vi];
-      var badge=vitem.kg?"<span class='wbadge "+(vitem.kg==="1kg"?"w1kg":"w2kg")+"'>"+vitem.kg+"</span>":"";
-      out+="<div class='wr'><div class='wi'>"+vitem.v.i+"</div>";
-      out+="<div style='flex:1'><div style='font-weight:600;font-size:.88rem;margin-bottom:2px'>"+vitem.v.n+badge+"</div>";
-      out+="<div style='font-size:.74rem;color:var(--muted);margin-bottom:6px'>"+vitem.v.d+"</div>";
-      out+="<a class='wlink' href='"+vitem.v.l+"' target='_blank' style='background:"+p.c+"'>▶ Open on YouTube</a></div></div>";
+      var vitem = wk.vids[vi];
+      var badge = vitem.kg?"<span class='wbadge "+(vitem.kg==="1kg"?"w1kg":"w2kg")+"'>"+vitem.kg+"</span>":"";
+      out += "<div class='wr'><div class='wi'>"+vitem.v.i+"</div>";
+      out += "<div style='flex:1'><div style='font-weight:600;font-size:.88rem;margin-bottom:2px'>"+vitem.v.n+badge+"</div>";
+      out += "<div style='font-size:.74rem;color:var(--muted);margin-bottom:6px'>"+vitem.v.d+"</div>";
+      out += "<a class='wlink' href='"+vitem.v.l+"' target='_blank' style='background:"+p.c+"'>▶ Open on YouTube</a></div></div>";
     }
-    out+="<div class='tip' style='background:"+p.lt+";border:1px solid "+p.c+"33'><strong style='color:"+p.c+"'>Tip: </strong>"+wk.tip+"</div>";
-    out+="</div>";
+    out += "<div class='tip' style='background:"+p.lt+";border:1px solid "+p.c+"33'><strong style='color:"+p.c+"'>Tip: </strong>"+wk.tip+"</div>";
+    out += "</div>";
   }
 
   // Cool down
-  out+="<div class='card'><div class='lbl'>🧘 Cool Down After</div>";
+  out += "<div class='card'><div class='lbl'>🧘 Cool Down After</div>";
   for(var ci=0;ci<COOLDOWN.length;ci++){
-    out+="<div style='font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border);color:#555'>· "+COOLDOWN[ci]+"</div>";
+    out += "<div style='font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border);color:#555'>"+COOLDOWN[ci]+"</div>";
   }
-  out+="</div>";
+  out += "</div>";
 
   // Action buttons
   if(!isDone&&!isPart){
-    out+="<button class='btn bg' onclick='markDone(\""+ts+"\")'>✓ Mark Day "+cd+" as Done</button>";
-    out+="<button class='btn ba' onclick='markPartial(\""+ts+"\")'>◑ I showed up - partial credit</button>";
+    out += "<button class='btn bg' onclick='markDone(\""+ts+"\")'>✓ Mark Day "+cd+" as Done</button>";
+    out += "<button class='btn ba' onclick='markPartial(\""+ts+"\")'>◑ I showed up - partial credit</button>";
   } else {
-    out+="<button class='btn bgh' onclick='unmark(\""+ts+"\")'>↩ Undo</button>";
+    out += "<button class='btn bgh' onclick='unmark(\""+ts+"\")'>↩ Undo</button>";
   }
 
   // Mood log
-  var moods=["😄 Great","😊 Okay","😐 Low","😔 Rough"];
-  var energies=["⚡ High","🔋 Medium","🪫 Low"];
-  var todayMood=S.mood[ts];
-  var todayEnergy=S.energy[ts];
-
-  out+="<div class='card'><div class='lbl'>How do you feel today?</div>";
-  out+="<div class='mrow'>";
+  var moods = ["😄 Great","😊 Okay","😐 Low","😔 Rough"];
+  var energies = ["⚡ High","🔋 Medium","🪫 Low"];
+  var todayMood = S.mood[ts];
+  var todayEnergy = S.energy[ts];
+  out += "<div class='card'><div class='lbl'>How do you feel today?</div>";
+  out += "<div class='mrow'>";
   for(var mi2=0;mi2<moods.length;mi2++){
-    var mood=moods[mi2];
-    out+="<button class='mbtn"+(todayMood===mood?" on":"")+"' onclick='setMood(\""+ts+"\",\""+mood+"\")'>"+mood+"</button>";
+    var mood = moods[mi2];
+    out += "<button class='mbtn"+(todayMood===mood?" on":"")+"' onclick='setMood(\""+ts+"\",\""+mood+"\")'>"+mood+"</button>";
   }
-  out+="</div>";
-  out+="<div style='font-size:.68rem;color:var(--muted);margin:8px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:1px'>Energy level</div>";
-  out+="<div class='mrow'>";
+  out += "</div>";
+  out += "<div style='font-size:.68rem;color:var(--muted);margin:8px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:1px'>Energy level</div>";
+  out += "<div class='mrow'>";
   for(var ei=0;ei<energies.length;ei++){
-    var en=energies[ei];
-    out+="<button class='ebtn"+(todayEnergy===en?" on":"")+"' onclick='setEnergy(\""+ts+"\",\""+en+"\")'>"+en+"</button>";
+    var en = energies[ei];
+    out += "<button class='ebtn"+(todayEnergy===en?" on":"")+"' onclick='setEnergy(\""+ts+"\",\""+en+"\")'>"+en+"</button>";
   }
-  out+="</div></div>";
+  out += "</div></div>";
 
   // Weekly intention
-  var mon=getMonday(today());
-  var wkey="week_"+toStr(mon);
-  var intention=S.intentions[wkey];
-  out+="<div class='card'><div class='lbl'>🎯 This Week's Intention</div>";
+  var mon = getMonday(today());
+  var wkey = "week_"+toStr(mon);
+  var intention = S.intentions[wkey];
+  out += "<div class='card'><div class='lbl'>🎯 This Week's Intention</div>";
   if(intention){
-    out+="<div style='background:#f9f9f9;border-radius:10px;padding:12px 14px;font-size:.85rem;color:#444;font-style:italic'>\""+intention+"\"</div>";
-    out+="<button class='btn bgh' style='margin-top:8px' onclick='clearIntention(\""+wkey+"\")'>Change</button>";
+    out += "<div style='background:#f9f9f9;border-radius:10px;padding:12px 14px;font-size:.85rem;color:#444;font-style:italic'>\""+intention+"\"</div>";
+    out += "<button class='btn bgh' style='margin-top:8px' onclick='clearIntention(\""+wkey+"\")'>Change</button>";
   } else {
-    out+="<input type='text' id='intInput' placeholder='e.g. Do all 3 arm days this week'/>";
-    out+="<button class='btn bg' onclick='saveIntention(\""+wkey+"\")'>Set Intention</button>";
+    out += "<input type='text' id='intInput' placeholder='e.g. Do all 3 arm days this week'/>";
+    out += "<button class='btn bg' onclick='saveIntention(\""+wkey+"\")'>Set Intention</button>";
   }
-  out+="</div>";
+  out += "</div>";
 
-  out+="<div class='saf'>💧 Always hydrate before and during workouts<br><strong>Stop immediately</strong> if you feel bone pain, chest tightness, or dizziness</div>";
+  out += "<div class='saf'>💧 Always hydrate before and during workouts<br><strong>Stop immediately</strong> if you feel bone pain, chest tightness, or dizziness</div>";
   return out;
 }
 
 // BUILD CALENDAR
 function buildCalendar(){
-  if(!S.cs)return "<div style='text-align:center;padding:40px;color:var(--muted)'>Set up your cycle first</div>";
-  var t=today();
-  var ts=toStr(t);
-  var sel=S.selDate||t;
-  var ss=toStr(sel);
-  var start=parseDate(S.cs);
-  var sdow=start.getDay();
-  var scd=cycleDay(sel);
-  var out="";
+  if(!S.cs) return "<div style='text-align:center;padding:40px;color:var(--muted)'>Set up your cycle first</div>";
+  var t = today();
+  var ts = toStr(t);
+  var sel = S.selDate || t;
+  var ss = toStr(sel);
+  var start = parseDate(S.cs);
+  var sdow = start.getDay();
+  var scd = cycleDay(sel);
+  var out = "";
 
-  out+="<div class='card'><div class='lbl'>Cycle Calendar</div>";
-  out+="<div class='cal-hr'>";
+  out += "<div class='card'><div class='lbl'>Cycle Calendar</div>";
+  out += "<div class='cal-hr'>";
   for(var di=0;di<DOW.length;di++){
-    out+="<div style='text-align:center;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase'>"+DOW[di]+"</div>";
+    out += "<div style='text-align:center;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase'>"+DOW[di]+"</div>";
   }
-  out+="</div><div class='cal-g'>";
-  for(var ei2=0;ei2<sdow;ei2++){out+="<div class='cc emp'></div>";}
+  out += "</div><div class='cal-g'>";
+  for(var ei2=0;ei2<sdow;ei2++){out += "<div class='cc emp'></div>";}
   for(var n=1;n<=30;n++){
-    var dt=new Date(start.getTime()+(n-1)*86400000);
-    var ds=toStr(dt);
-    var isT=ds===ts;
-    var isSel=ds===ss;
-    var isDn=S.dn.has(ds);
-    var isPt=S.pt.has(ds);
-    var ph=getPhase(n);
-    var pc=PHASES[ph].c;
-    var wkk=getWorkout(n,ph);
-    var focusIcon=wkk.type==="rest"?"🌿":wkk.type==="legs"?"🦵":wkk.focus.slice(0,2);
-    var cls="cc hp";
-    if(isDn)cls+=" dn";
-    else if(isPt)cls+=" pt";
-    var style="background:"+pc+";";
-    if(isSel)style+="box-shadow:0 0 0 2.5px white,0 0 0 4.5px "+pc+";";
-    if(isT)style+="outline:2.5px solid white;outline-offset:-3px;font-weight:800;";
-    out+="<div class='"+cls+"' style='"+style+"' onclick='selDate(\""+ds+"\")'>";
-    out+="<div class='ccd'>"+dt.getDate()+"</div>";
-    out+="<div class='ccc'>"+focusIcon+"</div>";
-    out+="</div>";
+    var dt = new Date(start.getTime()+(n-1)*86400000);
+    var ds = toStr(dt);
+    var isT = ds===ts;
+    var isSel = ds===ss;
+    var isDn = S.dn.has(ds);
+    var isPt = S.pt.has(ds);
+    var ph = getPhase(n);
+    var pc = PHASES[ph].c;
+    var wkk = getWorkout(n, ph);
+    var focusIcon = wkk.type==="rest"?"🌿":wkk.type==="legs"?"🦵":wkk.focus==="Arms"?"💪":wkk.focus==="Arms + Abs"?"💪🔥":wkk.focus==="High Cardio"?"🚶":wkk.focus==="Light Cardio"?"🚶":"💪";
+    var cls = "cc hp";
+    if(isDn) cls += " dn";
+    else if(isPt) cls += " pt";
+    var style = "background:"+pc+";";
+    if(isSel) style += "box-shadow:0 0 0 2.5px white,0 0 0 4.5px "+pc+";";
+    if(isT) style += "outline:2.5px solid white;outline-offset:-3px;font-weight:800;";
+    out += "<div class='"+cls+"' style='"+style+"' onclick='selDate(\""+ds+"\")'>";
+    out += "<div class='ccd'>"+dt.getDate()+"</div>";
+    out += "<div class='ccc'>"+focusIcon+"</div>";
+    out += "</div>";
   }
-  out+="</div>";
-  out+="<button class='btn bgh' style='margin-top:8px' onclick='selDate(\""+ts+"\")'>📍 Jump to Today</button>";
-  out+="</div>";
+  out += "</div>";
+  out += "<button class='btn bgh' style='margin-top:8px' onclick='selDate(\""+ts+"\")'>📍 Jump to Today</button>";
+  out += "</div>";
 
-  // Selected day
+  // Selected day detail
   if(scd){
-    var sphase=getPhase(scd);
-    var sp=PHASES[sphase];
-    var swk=getWorkout(scd,sphase);
-    var selDs=toStr(sel);
-    var selDone=S.dn.has(selDs);
-    var selPart=S.pt.has(selDs);
-    var isToday=selDs===ts;
-    out+="<div class='card' style='border-left:4px solid "+sp.c+"'>";
-    out+="<div style='display:flex;justify-content:space-between;margin-bottom:4px'>";
-    out+="<div style='font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)'>Day "+scd+(isToday?" - Today":"")+"</div>";
-    out+="<div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(sel)+"</div></div>";
-    out+="<span class='ppill' style='background:"+sp.c+"'>"+sp.l+"</span>";
-    if(selDone)out+="<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449;font-size:.78rem'>✅ Completed!</div>";
-    else if(selPart)out+="<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608;font-size:.78rem'>◑ Partial credit</div>";
+    var sphase = getPhase(scd);
+    var sp = PHASES[sphase];
+    var swk = getWorkout(scd, sphase);
+    var selDs = toStr(sel);
+    var selDone = S.dn.has(selDs);
+    var selPart = S.pt.has(selDs);
+    var isToday = selDs===ts;
+    out += "<div class='card' style='border-left:4px solid "+sp.c+"'>";
+    out += "<div style='display:flex;justify-content:space-between;margin-bottom:4px'>";
+    out += "<div style='font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)'>Day "+scd+(isToday?" - Today":"")+"</div>";
+    out += "<div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(sel)+"</div></div>";
+    out += "<span class='ppill' style='background:"+sp.c+"'>"+sp.l+"</span>";
+    if(selDone) out += "<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449;font-size:.78rem'>✅ Completed!</div>";
+    else if(selPart) out += "<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608;font-size:.78rem'>◑ Partial credit</div>";
     if(swk.type==="rest"){
-      out+="<div style='text-align:center;padding:16px 0'><div style='font-size:2rem;margin-bottom:6px'>🌿</div><div style='font-weight:700'>Rest Day</div><div style='font-size:.8rem;color:#777;margin-top:4px'>"+swk.note+"</div></div>";
+      out += "<div style='text-align:center;padding:16px 0'><div style='font-size:2rem;margin-bottom:6px'>🌿</div><div style='font-weight:700'>Rest Day</div><div style='font-size:.8rem;color:#777;margin-top:4px'>"+swk.note+"</div></div>";
     } else if(swk.type==="legs"){
-      out+="<div style='font-weight:700;margin-bottom:8px'>🦵 Leg Day</div>";
+      out += "<div style='font-weight:700;margin-bottom:8px'>🦵 Leg Day</div>";
       for(var lii=0;lii<LEG_MOVES.length;lii++){
-        out+="<div style='font-size:.78rem;padding:4px 0;border-bottom:1px solid var(--border)'><strong>"+LEG_MOVES[lii].name+"</strong> - "+LEG_MOVES[lii].sets+"</div>";
+        out += "<div style='font-size:.78rem;padding:4px 0;border-bottom:1px solid var(--border)'><strong>"+LEG_MOVES[lii].name+"</strong><br>"+LEG_MOVES[lii].sets+"</div>";
       }
     } else {
-      out+="<div style='font-weight:700;margin-bottom:8px'>"+swk.focus+"</div>";
+      out += "<div style='font-weight:700;margin-bottom:8px'>"+swk.focus+"</div>";
       for(var vii=0;vii<swk.vids.length;vii++){
-        var sv=swk.vids[vii];
-        var sbadge=sv.kg?"<span class='wbadge "+(sv.kg==="1kg"?"w1kg":"w2kg")+"'>"+sv.kg+"</span>":"";
-        out+="<div class='wr'><div class='wi'>"+sv.v.i+"</div><div style='flex:1'><div style='font-weight:600;font-size:.85rem'>"+sv.v.n+sbadge+"</div><a class='wlink' href='"+sv.v.l+"' target='_blank' style='background:"+sp.c+";margin-top:4px'>▶ YouTube</a></div></div>";
+        var sv = swk.vids[vii];
+        var sbadge = sv.kg?"<span class='wbadge "+(sv.kg==="1kg"?"w1kg":"w2kg")+"'>"+sv.kg+"</span>":"";
+        out += "<div class='wr'><div class='wi'>"+sv.v.i+"</div><div style='flex:1'><div style='font-weight:600;font-size:.85rem'>"+sv.v.n+sbadge+"</div><a class='wlink' href='"+sv.v.l+"' target='_blank' style='background:"+sp.c+";margin-top:4px'>▶ YouTube</a></div></div>";
       }
     }
     if(!selDone&&!selPart){
-      out+="<button class='btn bg' style='margin-top:12px' onclick='markDone(\""+selDs+"\");selDate(\""+selDs+"\")'>✓ Mark Done</button>";
-      out+="<button class='btn ba' onclick='markPartial(\""+selDs+"\");selDate(\""+selDs+"\")'>◑ Partial credit</button>";
+      out += "<button class='btn bg' style='margin-top:12px' onclick='markDone(\""+selDs+"\");selDate(\""+selDs+"\")'>✓ Mark Done</button>";
+      out += "<button class='btn ba' onclick='markPartial(\""+selDs+"\");selDate(\""+selDs+"\")'>◑ Partial credit</button>";
     } else {
-      out+="<button class='btn bgh' style='margin-top:12px' onclick='unmark(\""+selDs+"\");selDate(\""+selDs+"\")'>↩ Undo</button>";
+      out += "<button class='btn bgh' style='margin-top:12px' onclick='unmark(\""+selDs+"\");selDate(\""+selDs+"\")'>↩ Undo</button>";
     }
-    out+="</div>";
+    out += "</div>";
   }
 
   // Legend
-  out+="<div class='card'><div class='lbl'>Phase Guide</div><div class='legrow'>";
+  out += "<div class='card'><div class='lbl'>Phase Guide</div><div class='legrow'>";
   for(var poi=0;poi<PO.length;poi++){
-    out+="<div class='legitem'><div class='dot' style='background:"+PHASES[PO[poi]].c+"'></div>"+PLL[PO[poi]]+"</div>";
+    out += "<div class='legitem'><div class='dot' style='background:"+PHASES[PO[poi]].c+"'></div>"+PLL[PO[poi]]+"</div>";
   }
-  out+="</div></div>";
+  out += "</div></div>";
   return out;
 }
 
 // BUILD MEASUREMENTS
 function buildMeasurements(){
-  var last=S.meas.length>0?S.meas[S.meas.length-1]:null;
-  var prev=S.meas.length>1?S.meas[S.meas.length-2]:null;
-  var out="";
+  var last = S.meas.length>0 ? S.meas[S.meas.length-1] : null;
+  var prev = S.meas.length>1 ? S.meas[S.meas.length-2] : null;
+  var out = "";
   if(last){
-    out+="<div class='card'><div class='lbl'>Latest - "+last.date+"</div><div class='mgrid'>";
+    out += "<div class='card'><div class='lbl'>Latest - "+last.date+"</div><div class='mgrid'>";
     for(var fi=0;fi<MFIELDS.length;fi++){
-      var f=MFIELDS[fi];
-      var val=last[f]||"-";
-      var changeHtml="";
+      var f = MFIELDS[fi];
+      var val = last[f]||"-";
+      var changeHtml = "";
       if(prev&&last[f]&&prev[f]){
-        var diff2=parseFloat(last[f])-parseFloat(prev[f]);
-        var diffStr=(diff2>0?"+":"")+diff2.toFixed(1);
-        var cls2=diff2<0?"cdn":"cup";
+        var diff2 = parseFloat(last[f])-parseFloat(prev[f]);
+        var diffStr = (diff2>0?"+":"")+diff2.toFixed(1);
+        var cls2 = diff2<0?"cdn":"cup";
         if(diff2===0){diffStr="No change";cls2="csa";}
-        changeHtml="<div class='mch "+cls2+"'>"+diffStr+" from last</div>";
+        changeHtml = "<div class='mch "+cls2+"'>"+diffStr+" from last</div>";
       }
-      var shortLabel=MLABELS[f].replace(" (kg)","").replace(" (cm)","");
-      var unit=last[f]?(f==="weight"?" kg":" cm"):"";
-      out+="<div class='mitem'><div class='mlabel'>"+shortLabel+"</div><div class='mval'>"+val+unit+"</div>"+changeHtml+"</div>";
+      var shortLabel = MLABELS[f].replace(" (kg)","").replace(" (cm)","");
+      var unit = last[f]?(f==="weight"?" kg":" cm"):"";
+      out += "<div class='mitem'><div class='mlabel'>"+shortLabel+"</div><div class='mval'>"+val+unit+"</div>"+changeHtml+"</div>";
     }
-    out+="</div></div>";
+    out += "</div></div>";
   }
-  out+="<div class='card'><div class='lbl'>📏 Log New Measurements</div>";
-  out+="<div style='font-size:.78rem;color:var(--muted);margin-bottom:12px'>Log once a month for the clearest progress picture.</div>";
+  out += "<div class='card'><div class='lbl'>📏 Log New Measurements</div>";
+  out += "<div style='font-size:.78rem;color:var(--muted);margin-bottom:12px'>Log once a month for the clearest progress picture.</div>";
   for(var fi2=0;fi2<MFIELDS.length;fi2++){
-    var ff=MFIELDS[fi2];
-    var prevVal=last&&last[ff]?last[ff]:"";
-    out+="<div style='margin-bottom:4px'><label style='font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:2px'>"+MLABELS[ff]+"</label>";
-    out+="<input type='number' step='0.1' id='meas_"+ff+"' placeholder='Enter value' "+(prevVal?"value='"+prevVal+"'":"")+" /></div>";
+    var ff = MFIELDS[fi2];
+    var prevVal = last&&last[ff]?last[ff]:"";
+    out += "<div style='margin-bottom:4px'><label style='font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:2px'>"+MLABELS[ff]+"</label>";
+    out += "<input type='number' step='0.1' id='meas_"+ff+"' placeholder='Enter value' "+(prevVal?"value='"+prevVal+"'":"")+" /></div>";
   }
-  out+="<button class='btn bg' onclick='saveMeas()'>Save Measurements</button></div>";
-
+  out += "<button class='btn bg' onclick='saveMeas()'>Save Measurements</button></div>";
   if(S.meas.length>1){
-    out+="<div class='card'><div class='lbl'>📊 History</div><div style='overflow-x:auto'>";
-    out+="<table style='width:100%;border-collapse:collapse;font-size:.72rem'><tr>";
-    out+="<th style='padding:6px 4px;text-align:left;color:var(--muted);font-weight:700;border-bottom:2px solid var(--border)'>Date</th>";
+    out += "<div class='card'><div class='lbl'>📊 History</div><div style='overflow-x:auto'>";
+    out += "<table style='width:100%;border-collapse:collapse;font-size:.72rem'><tr>";
+    out += "<th style='padding:6px 4px;text-align:left;color:var(--muted);font-weight:700;border-bottom:2px solid var(--border)'>Date</th>";
     for(var fj=0;fj<MFIELDS.length;fj++){
-      out+="<th style='padding:6px 4px;text-align:left;color:var(--muted);font-weight:700;border-bottom:2px solid var(--border);white-space:nowrap'>"+MFIELDS[fj].slice(0,4)+"</th>";
+      out += "<th style='padding:6px 4px;text-align:left;color:var(--muted);font-weight:700;border-bottom:2px solid var(--border);white-space:nowrap'>"+MFIELDS[fj].slice(0,4)+"</th>";
     }
-    out+="</tr>";
+    out += "</tr>";
     for(var mri=S.meas.length-1;mri>=0;mri--){
-      var mr=S.meas[mri];
-      out+="<tr><td style='padding:5px 4px;border-bottom:1px solid var(--border);white-space:nowrap'>"+mr.date+"</td>";
+      var mr = S.meas[mri];
+      out += "<tr><td style='padding:5px 4px;border-bottom:1px solid var(--border);white-space:nowrap'>"+mr.date+"</td>";
       for(var fk=0;fk<MFIELDS.length;fk++){
-        out+="<td style='padding:5px 4px;border-bottom:1px solid var(--border)'>"+( mr[MFIELDS[fk]]||"-")+"</td>";
+        out += "<td style='padding:5px 4px;border-bottom:1px solid var(--border)'>"+( mr[MFIELDS[fk]]||"-")+"</td>";
       }
-      out+="</tr>";
+      out += "</tr>";
     }
-    out+="</table></div></div>";
+    out += "</table></div></div>";
   }
   return out;
 }
 
 // BUILD PROGRESS
 function buildProgress(){
-  var cd=cycleDay(today());
-  var stats=monthStats();
-  var doneCount=S.dn.size+S.pt.size;
-  var goalDone=Math.min(doneCount,S.goal);
-  var goalPct=S.goal>0?Math.round((goalDone/S.goal)*100):0;
-  var out="";
+  var cd = cycleDay(today());
+  var stats = monthStats();
+  var doneCount = S.dn.size+S.pt.size;
+  var goalDone = Math.min(doneCount,S.goal);
+  var goalPct = S.goal>0?Math.round((goalDone/S.goal)*100):0;
+  var out = "";
 
-  out+="<div class='card'><div class='lbl'>🎯 Monthly Goal</div>";
-  out+="<div style='display:flex;justify-content:space-between;margin-bottom:8px'>";
-  out+="<span style='font-size:.84rem'>"+goalDone+" of "+S.goal+" workouts</span>";
-  out+="<span style='font-size:.84rem;font-weight:700;color:var(--p)'>"+goalPct+"%</span></div>";
-  out+="<div class='bb'><div class='bf' style='width:"+goalPct+"%;background:linear-gradient(90deg,#27ae60,#2ecc71)'></div></div>";
-  out+="<div style='display:flex;gap:8px;margin-top:10px'>";
-  out+="<input type='number' id='goalIn' value='"+S.goal+"' style='flex:1;margin-bottom:0' min='1' max='30'/>";
-  out+="<button onclick='saveGoal()' style='padding:10px 16px;border:none;border-radius:10px;background:var(--p);color:#fff;font-family:DM Sans,sans-serif;font-weight:700;cursor:pointer;font-size:.85rem'>Set</button>";
-  out+="</div></div>";
+  out += "<div class='card'><div class='lbl'>🎯 Monthly Goal</div>";
+  out += "<div style='display:flex;justify-content:space-between;margin-bottom:8px'>";
+  out += "<span style='font-size:.84rem'>"+goalDone+" of "+S.goal+" workouts</span>";
+  out += "<span style='font-size:.84rem;font-weight:700;color:var(--p)'>"+goalPct+"%</span></div>";
+  out += "<div class='bb'><div class='bf' style='width:"+goalPct+"%;background:linear-gradient(90deg,#27ae60,#2ecc71)'></div></div>";
+  out += "<div style='display:flex;gap:8px;margin-top:10px'>";
+  out += "<input type='number' id='goalIn' value='"+S.goal+"' style='flex:1;margin-bottom:0' min='1' max='30'/>";
+  out += "<button onclick='saveGoal()' style='padding:10px 16px;border:none;border-radius:10px;background:var(--p);color:#fff;font-family:DM Sans,sans-serif;font-weight:700;cursor:pointer;font-size:.85rem'>Set</button>";
+  out += "</div></div>";
 
-  out+="<div class='card'><div class='lbl'>📅 Cycle Progress</div>";
-  out+="<div style='display:flex;justify-content:space-between;margin-bottom:8px'>";
-  out+="<span style='font-size:.84rem'>Day "+cd+" of 30</span>";
-  out+="<span style='font-size:.84rem;font-weight:700;color:var(--p)'>"+Math.round((cd/30)*100)+"% through</span></div>";
-  out+="<div class='bb'><div class='bf' style='width:"+(cd/30)*100+"%;background:"+PHASES[getPhase(cd)].c+"'></div></div></div>";
+  out += "<div class='card'><div class='lbl'>📅 Cycle Progress</div>";
+  out += "<div style='display:flex;justify-content:space-between;margin-bottom:8px'>";
+  out += "<span style='font-size:.84rem'>Day "+cd+" of 30</span>";
+  out += "<span style='font-size:.84rem;font-weight:700;color:var(--p)'>"+Math.round((cd/30)*100)+"% through</span></div>";
+  out += "<div class='bb'><div class='bf' style='width:"+(cd/30)*100+"%;background:"+PHASES[getPhase(cd)].c+"'></div></div></div>";
 
   if(stats){
-    out+="<div class='card'><div class='lbl'>💪 Workout Breakdown</div>";
-    out+="<div class='srow'><span>Completed workouts</span><span>"+stats.done+"</span></div>";
-    out+="<div class='srow'><span>Partial credit days</span><span>"+stats.partial+"</span></div>";
-    out+="<div class='srow'><span>Arm days done</span><span>"+stats.arms+"</span></div>";
-    out+="<div class='srow'><span>Cardio days done</span><span>"+stats.cardio+"</span></div>";
-    out+="<div class='srow'><span>Leg days done</span><span>"+stats.legs+"</span></div>";
-    out+="<div class='srow'><span>Abs sessions done</span><span>"+stats.abs+"</span></div>";
-    out+="<div class='srow'><span>Current streak</span><span>🔥 "+S.sk.c+" days</span></div>";
-    out+="<div class='srow'><span>Best streak ever</span><span>🏆 "+S.sk.l+" days</span></div>";
-    out+="</div>";
+    out += "<div class='card'><div class='lbl'>💪 Workout Breakdown</div>";
+    out += "<div class='srow'><span>Completed workouts</span><span>"+stats.done+"</span></div>";
+    out += "<div class='srow'><span>Partial credit days</span><span>"+stats.partial+"</span></div>";
+    out += "<div class='srow'><span>Arm days done</span><span>"+stats.arms+"</span></div>";
+    out += "<div class='srow'><span>Cardio days done</span><span>"+stats.cardio+"</span></div>";
+    out += "<div class='srow'><span>Leg days done</span><span>"+stats.legs+"</span></div>";
+    out += "<div class='srow'><span>Abs sessions done</span><span>"+stats.abs+"</span></div>";
+    out += "<div class='srow'><span>Current streak</span><span>🔥 "+S.sk.c+" days</span></div>";
+    out += "<div class='srow'><span>Best streak ever</span><span>🏆 "+S.sk.l+" days</span></div>";
+    out += "</div>";
   }
 
-  var moodVals=Object.values(S.mood);
+  var moodVals = Object.values(S.mood);
   if(moodVals.length>0){
-    var moodCount={};
+    var moodCount = {};
     for(var mci=0;mci<moodVals.length;mci++){var mv=moodVals[mci];moodCount[mv]=(moodCount[mv]||0)+1;}
-    var moodKeys=Object.keys(moodCount).sort(function(a,b){return moodCount[b]-moodCount[a];});
-    out+="<div class='card'><div class='lbl'>😊 Mood This Cycle</div>";
+    var moodKeys = Object.keys(moodCount).sort(function(a,b){return moodCount[b]-moodCount[a];});
+    out += "<div class='card'><div class='lbl'>😊 Mood This Cycle</div>";
     for(var mki=0;mki<moodKeys.length;mki++){
-      var mk=moodKeys[mki];var mc=moodCount[mk];
-      var pct=Math.round((mc/moodVals.length)*100);
-      out+="<div style='margin-bottom:8px'><div style='display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:3px'><span>"+mk+"</span><span>"+mc+" days</span></div>";
-      out+="<div class='bb'><div class='bf' style='width:"+pct+"%;background:#8e44ad'></div></div></div>";
+      var mk = moodKeys[mki];var mc = moodCount[mk];
+      var pct = Math.round((mc/moodVals.length)*100);
+      out += "<div style='margin-bottom:8px'><div style='display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:3px'><span>"+mk+"</span><span>"+mc+" days</span></div>";
+      out += "<div class='bb'><div class='bf' style='width:"+pct+"%;background:#8e44ad'></div></div></div>";
     }
-    out+="</div>";
+    out += "</div>";
   }
 
   if(S.meas.length>1){
-    out+="<div class='card'><div class='lbl'>📈 Weight Progress</div><canvas id='wChart' height='180' style='width:100%'></canvas></div>";
+    out += "<div class='card'><div class='lbl'>📈 Weight Progress</div><canvas id='wChart' height='180' style='width:100%'></canvas></div>";
   }
   return out;
 }
 
 function drawChart(){
-  var canvas=document.getElementById("wChart");
-  if(!canvas||S.meas.length<2)return;
-  var data=[];
-  var labels=[];
+  var canvas = document.getElementById("wChart");
+  if(!canvas||S.meas.length<2) return;
+  var data = [];
   for(var i=0;i<S.meas.length;i++){
-    if(S.meas[i].weight){
-      data.push(parseFloat(S.meas[i].weight));
-      labels.push(S.meas[i].date);
-    }
+    if(S.meas[i].weight) data.push(parseFloat(S.meas[i].weight));
   }
-  if(data.length<2)return;
-  var ctx=canvas.getContext("2d");
-  var cw=canvas.parentElement.offsetWidth-36;
-  canvas.width=cw;canvas.height=180;
-  var ch=180,pad=36;
-  var minV=Math.min.apply(null,data)-2;
-  var maxV=Math.max.apply(null,data)+2;
+  if(data.length<2) return;
+  var ctx = canvas.getContext("2d");
+  var cw = canvas.parentElement.offsetWidth-36;
+  canvas.width = cw; canvas.height = 180;
+  var ch = 180, pad = 36;
+  var minV = Math.min.apply(null,data)-2;
+  var maxV = Math.max.apply(null,data)+2;
   ctx.clearRect(0,0,cw,ch);
-  ctx.strokeStyle="#f0f0f0";ctx.lineWidth=1;
+  ctx.strokeStyle="#f0f0f0"; ctx.lineWidth=1;
   for(var gi=0;gi<=4;gi++){
-    var gy=pad+(ch-pad*2)*(gi/4);
+    var gy = pad+(ch-pad*2)*(gi/4);
     ctx.beginPath();ctx.moveTo(pad,gy);ctx.lineTo(cw-10,gy);ctx.stroke();
     ctx.fillStyle="#aaa";ctx.font="10px sans-serif";
     ctx.fillText((maxV-(maxV-minV)*(gi/4)).toFixed(1),2,gy+4);
   }
   ctx.strokeStyle="#27ae60";ctx.lineWidth=2.5;ctx.beginPath();
-  for(var di2=0;di2<data.length;di2++){
-    var gx=pad+(cw-pad-10)*di2/(data.length-1);
-    var gvy=pad+(ch-pad*2)*(maxV-data[di2])/(maxV-minV);
-    if(di2===0)ctx.moveTo(gx,gvy);else ctx.lineTo(gx,gvy);
+  for(var di=0;di<data.length;di++){
+    var gx = pad+(cw-pad-10)*di/(data.length-1);
+    var gvy = pad+(ch-pad*2)*(maxV-data[di])/(maxV-minV);
+    if(di===0) ctx.moveTo(gx,gvy); else ctx.lineTo(gx,gvy);
   }
   ctx.stroke();
   ctx.fillStyle="#27ae60";
-  for(var di3=0;di3<data.length;di3++){
-    var gx2=pad+(cw-pad-10)*di3/(data.length-1);
-    var gvy2=pad+(ch-pad*2)*(maxV-data[di3])/(maxV-minV);
+  for(var di2=0;di2<data.length;di2++){
+    var gx2 = pad+(cw-pad-10)*di2/(data.length-1);
+    var gvy2 = pad+(ch-pad*2)*(maxV-data[di2])/(maxV-minV);
     ctx.beginPath();ctx.arc(gx2,gvy2,4,0,Math.PI*2);ctx.fill();
     ctx.fillStyle="#333";ctx.font="9px sans-serif";
-    ctx.fillText(data[di3],gx2-8,gvy2-8);
+    ctx.fillText(data[di2],gx2-8,gvy2-8);
     ctx.fillStyle="#27ae60";
   }
 }
 
 // BUILD SETTINGS
 function buildSettings(){
-  var out="";
-  out+="<div class='card'><div class='lbl'>🌸 Cycle Settings</div>";
-  if(S.cs)out+="<div style='font-size:.8rem;color:#777;margin-bottom:10px'>Current cycle started: <strong>"+S.cs+"</strong></div>";
-  out+="<div style='font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px'>Period started on</div>";
-  out+="<input type='date' id='csIn' value='"+(S.cs||toStr(today()))+"'/>";
-  out+="<button class='btn bg' onclick='updateCS()'>Update Cycle Start</button>";
-  out+="<button class='btn bo' onclick='newCycle()'>🌸 Start New Cycle</button></div>";
+  var out = "";
+  out += "<div class='card'><div class='lbl'>🌸 Cycle Settings</div>";
+  if(S.cs) out += "<div style='font-size:.8rem;color:#777;margin-bottom:10px'>Current cycle started: <strong>"+S.cs+"</strong></div>";
+  out += "<div style='font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px'>Period started on</div>";
+  out += "<input type='date' id='csIn' value='"+(S.cs||toStr(today()))+"'/>";
+  out += "<button class='btn bg' onclick='updateCS()'>Update Cycle Start</button>";
+  out += "<button class='btn bo' onclick='newCyclePrompt()'>🌸 Start New Cycle</button></div>";
 
-  out+="<div class='card'><div class='lbl'>📊 Cycle History</div>";
+  out += "<div class='card'><div class='lbl'>📋 Your Workout Split</div><div class='splitref'>";
+  out += "<div>Day 1-2 - Rest 🌿 (period)</div>";
+  out += "<div>Day 3 - Legs 🦵</div>";
+  out += "<div>Day 4 - Arms 💪</div>";
+  out += "<div>Day 5 - High Cardio 🚶</div>";
+  out += "<div>Day 6 - Rest 🌿</div>";
+  out += "<div>Day 7 - Arms + Abs 💪🔥</div>";
+  out += "<div>Day 8 - Light Cardio 🚶</div>";
+  out += "<div>Day 9 - Rest 🌿</div>";
+  out += "<div style='color:var(--muted);font-size:.74rem;margin-top:6px'>Days 3-9 repeat for the rest of your cycle. Resets when you log your next period.</div>";
+  out += "</div></div>";
+
+  out += "<div class='card'><div class='lbl'>📊 Cycle History</div>";
   if(!S.history.length){
-    out+="<div style='font-size:.82rem;color:var(--muted);text-align:center;padding:12px'>No previous cycles yet</div>";
+    out += "<div style='font-size:.82rem;color:var(--muted);text-align:center;padding:12px'>No previous cycles yet</div>";
   } else {
-    var showFrom=Math.max(0,S.history.length-3);
+    var showFrom = Math.max(0,S.history.length-3);
     for(var hi=S.history.length-1;hi>=showFrom;hi--){
-      var hc=S.history[hi];
-      out+="<div style='padding:8px 0;border-bottom:1px solid var(--border)'>";
-      out+="<div style='font-size:.82rem;font-weight:600'>Cycle "+(hi+1)+"</div>";
-      out+="<div style='font-size:.75rem;color:var(--muted)'>Started: "+hc.cs+" - "+(hc.dn?hc.dn.length:0)+" days completed</div>";
-      out+="</div>";
+      var hc = S.history[hi];
+      out += "<div style='padding:8px 0;border-bottom:1px solid var(--border)'>";
+      out += "<div style='font-size:.82rem;font-weight:600'>Cycle "+(hi+1)+"</div>";
+      out += "<div style='font-size:.75rem;color:var(--muted)'>Started: "+hc.cs+" - "+(hc.dn?hc.dn.length:0)+" days completed</div>";
+      out += "</div>";
     }
   }
-  out+="</div>";
-
-  out+="<div class='card'><div class='lbl'>ℹ️ Your 7-Day Split</div>";
-  out+="<div style='font-size:.78rem;color:#555;line-height:1.9'>";
-  out+="<div>Day 1 - Arms 💪</div><div>Day 2 - High Cardio (3 miles) 🚶</div><div>Day 3 - Legs (ankle weights) 🦵</div>";
-  out+="<div>Day 4 - Rest 🌿</div><div>Day 5 - Arms + Abs 💪🔥</div><div>Day 6 - Low Cardio (1 mile) 🚶</div><div>Day 7 - Rest 🌿</div>";
-  out+="<div style='margin-top:8px;color:var(--muted);font-size:.75rem'>Phase adjusts your weights and intensity. The split never stops regardless of your period.</div>";
-  out+="</div></div>";
+  out += "</div>";
   return out;
 }
 
-// SETUP SCREEN
+// SETUP
 function renderSetup(app){
-  app.innerHTML="<div class='setup'><div style='font-size:3rem;margin-bottom:16px'>🌸</div><h2>Welcome, Mansi!</h2><p>Enter the first day of your current period to get started. The tracker will handle everything else automatically.</p><input type='date' id='csSetup' value='"+toStr(today())+"'/><button class='btn bg' onclick='initCycle()'>Start My Plan</button></div>";
+  app.innerHTML = "<div class='setup'><div style='font-size:3rem;margin-bottom:16px'>🌸</div><h2>Welcome, Mansi!</h2><p>Enter the first day of your current period to get started. The tracker will handle everything else automatically.</p><input type='date' id='csSetup' value='"+toStr(today())+"'/><button class='btn bg' onclick='initCycle()'>Start My Plan</button></div>";
 }
 
 // ACTIONS
@@ -740,23 +807,33 @@ function saveIntention(key){var el=document.getElementById("intInput");if(!el||!
 function clearIntention(key){delete S.intentions[key];lsSave(K.IT,S.intentions);render();}
 function saveGoal(){var el=document.getElementById("goalIn");if(!el)return;var v=parseInt(el.value);if(!v||v<1)return;S.goal=v;lsSave(K.MG,v);render();}
 function saveMeas(){
-  var entry={date:toStr(today())};
+  var entry = {date:toStr(today())};
   for(var fi=0;fi<MFIELDS.length;fi++){
-    var el=document.getElementById("meas_"+MFIELDS[fi]);
-    if(el&&el.value)entry[MFIELDS[fi]]=parseFloat(el.value);
+    var el = document.getElementById("meas_"+MFIELDS[fi]);
+    if(el&&el.value) entry[MFIELDS[fi]] = parseFloat(el.value);
   }
   S.meas.push(entry);lsSave(K.MS,S.meas);setTab("measurements");
 }
 function initCycle(){var el=document.getElementById("csSetup");if(!el||!el.value)return;S.cs=el.value;lsSave(K.CS,S.cs);render();}
 function updateCS(){var el=document.getElementById("csIn");if(!el||!el.value)return;S.cs=el.value;lsSave(K.CS,S.cs);render();}
-function newCycle(){
-  if(!confirm("Start a new cycle? Your current data will be saved to history."))return;
+function newCycleToday(){
+  if(!confirm("Log today as the start of your new period? This will reset your cycle to Day 1.")) return;
   S.history.push({cs:S.cs,dn:[...S.dn],pt:[...S.pt],sk:S.sk});
   lsSave(K.HI,S.history);
   S.dn=new Set();S.pt=new Set();S.selDate=null;
   lsSave(K.DN,[]);lsSave(K.PT,[]);
-  var el=document.getElementById("csIn");
-  S.cs=el?el.value:toStr(today());
+  S.cs = toStr(today());
+  lsSave(K.CS,S.cs);
+  render();
+}
+function newCyclePrompt(){
+  if(!confirm("Start a new cycle? Your current data will be saved to history.")) return;
+  S.history.push({cs:S.cs,dn:[...S.dn],pt:[...S.pt],sk:S.sk});
+  lsSave(K.HI,S.history);
+  S.dn=new Set();S.pt=new Set();S.selDate=null;
+  lsSave(K.DN,[]);lsSave(K.PT,[]);
+  var el = document.getElementById("csIn");
+  S.cs = el?el.value:toStr(today());
   lsSave(K.CS,S.cs);render();
 }
 
