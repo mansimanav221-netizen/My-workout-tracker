@@ -85,6 +85,14 @@ input:focus{outline:none;border-color:var(--p)}
 .saf strong{color:#e74c3c}
 .olbanner{background:#fff3cd;border:1px solid #ffc107;border-radius:10px;padding:10px 12px;font-size:.78rem;color:#856404;margin-bottom:12px}
 .splitref{background:#f9f9f9;border-radius:10px;padding:10px 14px;font-size:.78rem;color:#555;line-height:2}
+.bpurp{background:#8e44ad;color:#fff}
+.pausebnr{border-radius:var(--r);padding:18px;margin-bottom:12px;color:#fff;text-align:center}
+.easebnr{border-radius:12px;padding:11px 13px;margin-bottom:12px;font-size:.78rem;line-height:1.5;background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449;font-weight:600}
+.cc.sk::after{content:"";display:none}
+.skipwrap{display:flex;align-items:center;justify-content:center;height:100%;width:100%;border-radius:7px}
+.pillrow{display:flex;gap:8px;margin-bottom:8px}
+.pillbtn{flex:1;padding:11px 6px;border:2px solid var(--border);border-radius:11px;background:#fff;font-family:"DM Sans",sans-serif;font-size:.78rem;font-weight:700;cursor:pointer;text-align:center;color:#555}
+.histrow{padding:8px 0;border-bottom:1px solid var(--border);font-size:.78rem;display:flex;justify-content:space-between;align-items:center}
 </style>
 </head>
 <body>
@@ -181,7 +189,22 @@ var MMSGS = {
 };
 
 // STORAGE
-var K = {CS:"wt4_cs",DN:"wt4_dn",PT:"wt4_pt",SK:"wt4_sk",MD:"wt4_md",EN:"wt4_en",MS:"wt4_ms",IT:"wt4_it",MG:"wt4_mg",HI:"wt4_hi",SM:"wt4_sm"};
+var K = {CS:"wt4_cs",DN:"wt4_dn",PT:"wt4_pt",SK:"wt4_sk",MD:"wt4_md",EN:"wt4_en",MS:"wt4_ms",IT:"wt4_it",MG:"wt4_mg",HI:"wt4_hi",SM:"wt4_sm",SP:"wt4_sp",PA:"wt4_pa",EZ:"wt4_ez",OV:"wt4_ov"};
+var EASE_DAYS = 3; // how many counted workout days are eased after returning from a pause
+var SKIP_INFO = {
+  manual:{icon:"⏭",label:"Shifted to Rest",card:"Skipped - shifted to tomorrow",color:"#7f8c8d"},
+  sick:{icon:"🤒",label:"Sick Day",card:"Sick day - your plan is paused",color:"#c0392b"},
+  vacation:{icon:"✈️",label:"Vacation Day",card:"Vacation day - your plan is paused",color:"#2980b9"}
+};
+// Day types a single day can be manually swapped to, independent of the schedule
+var DAY_TYPES = [
+  {k:"rest",l:"Rest",i:"🌿"},
+  {k:"legs",l:"Legs",i:"🦵"},
+  {k:"arms",l:"Arms",i:"💪"},
+  {k:"hicardio",l:"High Cardio",i:"🚶"},
+  {k:"armsabs",l:"Arms + Abs",i:"💪🔥"},
+  {k:"locardio",l:"Light Cardio",i:"🚶"}
+];
 function lsGet(k,fb){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch(e){return fb;}}
 function lsSave(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 
@@ -206,13 +229,19 @@ function getPhase(cd){
   return"lutealLate";
 }
 
-// GET WORKOUT FOR CYCLE DAY
-function getWorkout(cd, phase){
+// GET WORKOUT FOR CYCLE DAY (dateStr optional - lets a manually swapped day override the schedule)
+function getWorkout(cd, phase, easing, dateStr){
+  var override = dateStr ? S.overrides[dateStr] : null;
+  var res = getWorkoutCore(cd, phase, easing, override);
+  res.swapped = !!override;
+  return res;
+}
+function getWorkoutCore(cd, phase, easing, override){
   // cd goes 1-30, then wraps. Get split type.
   var idx = cd <= 30 ? cd : ((cd-1)%30)+1;
-  var splitType = SPLIT[idx] || "rest";
+  var splitType = override || SPLIT[idx] || "rest";
   var heavy = ["follicular","ovulation","lutealEarly"].indexOf(phase) >= 0;
-  var kg = heavy ? "2kg" : "1kg";
+  var kg = (heavy && !easing) ? "2kg" : "1kg";
 
   if(splitType === "rest"){
     var note = idx <= 2
@@ -221,25 +250,43 @@ function getWorkout(cd, phase){
     return{type:"rest", note:note};
   }
   if(splitType === "legs"){
-    return{type:"legs", focus:"Legs"};
+    return{type:"legs", focus:"Legs", easing:easing};
   }
   if(splitType === "arms"){
-    return{type:"workout", focus:"Arms", vids:[{v:VIDS.arms,kg:kg}],
-      tip:"Slow your reps - 3 counts down, 1 up. Makes "+kg+" feel twice as hard. Add 5 pulses at the end of each move."};
+    var tipA = easing
+      ? "Easing back in - do 2 sets instead of 3, "+kg+" only, and stop early if you feel tired."
+      : "Slow your reps - 3 counts down, 1 up. Makes "+kg+" feel twice as hard. Add 5 pulses at the end of each move.";
+    return{type:"workout", focus:"Arms", easing:easing, vids:[{v:VIDS.arms,kg:kg}], tip:tipA};
   }
   if(splitType === "hicardio"){
+    if(easing){
+      return{type:"workout", focus:"High Cardio", easing:true, vids:[{v:VIDS.walk1,kg:null}],
+        tip:"Easing back in - shorter 1 mile walk today instead of the full 3 miles. Build back up gently."};
+    }
     return{type:"workout", focus:"High Cardio",vids:[{v:VIDS.walk3,kg:null}],
       tip: phase==="ovulation"?"Peak energy day - push your pace the full 45 mins!":"Steady pace, consistent effort. Full 3 miles today."};
   }
   if(splitType === "armsabs"){
-    return{type:"workout", focus:"Arms + Abs", vids:[{v:VIDS.arms,kg:kg},{v:VIDS.abs,kg:kg}],
-      tip:"Arms then abs back to back. "+kg+" throughout. Add 5 pulse reps at end of each abs move."};
+    var tipAA = easing
+      ? "Easing back in - do 2 sets instead of 3, "+kg+" only for both arms and abs."
+      : "Arms then abs back to back. "+kg+" throughout. Add 5 pulse reps at end of each abs move.";
+    return{type:"workout", focus:"Arms + Abs", easing:easing, vids:[{v:VIDS.arms,kg:kg},{v:VIDS.abs,kg:kg}], tip:tipAA};
   }
   if(splitType === "locardio"){
     return{type:"workout", focus:"Light Cardio", vids:[{v:VIDS.walk1,kg:null}],
       tip:"Gentle 1 mile walk. Easy pace, focus on breathing. Well deserved after this week."};
   }
   return{type:"rest", note:"Rest day."};
+}
+
+function typeKeyForWk(wk){
+  if(wk.type==="rest") return "rest";
+  if(wk.type==="legs") return "legs";
+  if(wk.focus==="Arms") return "arms";
+  if(wk.focus==="High Cardio") return "hicardio";
+  if(wk.focus==="Arms + Abs") return "armsabs";
+  if(wk.focus==="Light Cardio") return "locardio";
+  return "rest";
 }
 
 // STATE
@@ -255,19 +302,49 @@ var S = {
   goal: lsGet(K.MG, 20),
   history: lsGet(K.HI, []),
   seenMs: new Set(lsGet(K.SM, [])),
+  skips: lsGet(K.SP, {}),      // dateStr -> 'manual'|'sick'|'vacation'
+  pause: lsGet(K.PA, null),    // {type:'sick'|'vacation', start:dateStr} | null
+  easing: lsGet(K.EZ, null),   // {untilAbs:number} | null
+  overrides: lsGet(K.OV, {}),  // dateStr -> forced day type (rest/legs/arms/hicardio/armsabs/locardio)
   tab: "today",
   selDate: null,
   pendingMs: null
 };
 
-// CYCLE DAY (wraps at 30)
-function cycleDay(date){
-  if(!S.cs) return null;
-  var diff = dayDiff(parseDate(S.cs), date) + 1;
-  if(diff < 1) return null;
-  return ((diff-1) % 30) + 1;
+// While a pause is active, make sure every real day that has passed is recorded
+// as a skip day so the plan stays paused and cycle-day counting stays frozen.
+function ensurePauseFilled(){
+  if(!S.pause) return;
+  var d = parseDate(S.pause.start);
+  var t = today();
+  var changed = false;
+  while(d <= t){
+    var ds = toStr(d);
+    if(!S.skips[ds]){ S.skips[ds] = S.pause.type; changed = true; }
+    d = new Date(d.getTime()+86400000);
+  }
+  if(changed) lsSave(K.SP, S.skips);
 }
-function calDate(cd){return new Date(parseDate(S.cs).getTime()+(cd-1)*86400000);}
+
+// ABSOLUTE CYCLE DAY (not modded) - counts every non-skip day since cs.
+// If `date` itself is a skip day, the count freezes at the last real day
+// (so the plan visibly "pauses" rather than advancing).
+function absCycleDay(date){
+  if(!S.cs) return null;
+  var start = parseDate(S.cs);
+  if(date < start) return null;
+  var d = new Date(start);
+  var count = 0;
+  while(d < date){
+    if(!S.skips[toStr(d)]) count++;
+    d = new Date(d.getTime()+86400000);
+  }
+  if(!S.skips[toStr(date)]) count++;
+  return count || null;
+}
+function modDay(abs){ return abs ? (((abs-1)%30)+1) : null; }
+// CYCLE DAY (wraps at 30) - used everywhere the UI needs a 1-30 day number
+function cycleDay(date){ return modDay(absCycleDay(date)); }
 
 // STREAK
 function calcStreak(){
@@ -291,14 +368,19 @@ function calcStreak(){
 // MONTH STATS
 function monthStats(){
   if(!S.cs) return null;
-  var start = parseDate(S.cs);
-  var done=0,partial=0,legs=0,arms=0,cardio=0,absD=0;
-  for(var i=0;i<30;i++){
-    var dt = new Date(start.getTime()+i*86400000);
-    var ds = toStr(dt);
-    var cd = i+1;
+  var days = calendarDays();
+  var done=0,partial=0,legs=0,arms=0,cardio=0,absD=0,sick=0,vac=0,shifted=0;
+  for(var i=0;i<days.length;i++){
+    var day = days[i];
+    if(day.skip){
+      if(day.skip==="sick") sick++;
+      else if(day.skip==="vacation") vac++;
+      else shifted++;
+      continue;
+    }
+    var ds = day.ds, cd = day.cd;
     if(S.dn.has(ds)||S.pt.has(ds)){
-      var wk = getWorkout(cd, getPhase(cd));
+      var wk = getWorkout(cd, getPhase(cd), false, ds);
       if(wk.type==="legs") legs++;
       else if(wk.type==="workout"){
         done++;
@@ -309,7 +391,7 @@ function monthStats(){
       if(S.pt.has(ds)) partial++;
     }
   }
-  return{done:done,partial:partial,legs:legs,arms:arms,cardio:cardio,abs:absD};
+  return{done:done,partial:partial,legs:legs,arms:arms,cardio:cardio,abs:absD,sick:sick,vac:vac,shifted:shifted};
 }
 
 // OVERLOAD CHECK
@@ -323,9 +405,14 @@ function showOverload(){
 function render(){
   var app = document.getElementById("app");
   if(!S.cs){renderSetup(app);return;}
+  ensurePauseFilled();
+  if(S.easing){
+    var absCheck = absCycleDay(today());
+    if(!absCheck || absCheck > S.easing.untilAbs){ S.easing = null; lsSave(K.EZ, null); }
+  }
   calcStreak();
   var t = today();
-  var cd = cycleDay(t);
+  var cd = cycleDay(t) || 1;
   var phase = getPhase(cd);
   var p = PHASES[phase];
 
@@ -335,7 +422,12 @@ function render(){
   var html = "<div class='topbar'>";
   html += "<div><div style='font-size:.72rem;color:var(--muted)'>"+greet()+", Mansi</div><h1>My Workout</h1></div>";
   html += "<div style='text-align:right'><div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(t)+"</div>";
-  html += "<div style='font-size:.8rem;font-weight:700;color:"+p.c+"'>Day "+cd+" - "+p.l+"</div></div></div>";
+  if(S.pause){
+    html += "<div style='font-size:.8rem;font-weight:700;color:"+SKIP_INFO[S.pause.type].color+"'>"+SKIP_INFO[S.pause.type].icon+" Paused</div>";
+  } else {
+    html += "<div style='font-size:.8rem;font-weight:700;color:"+p.c+"'>Day "+cd+" - "+p.l+"</div>";
+  }
+  html += "</div></div>";
   html += "<div class='tabs'>";
   for(var ti=0;ti<tabs.length;ti++){
     html += "<div class='tab"+(S.tab===tabs[ti]?" on":"")+"' onclick='setTab(\""+tabs[ti]+"\")'>"+tabLabels[tabs[ti]]+"</div>";
@@ -374,10 +466,37 @@ function render(){
 function buildToday(){
   var t = today();
   var ts = toStr(t);
+  var skipType = S.skips[ts];
+
+  // ── If today is a skip day (manual shift, sick, or vacation) ──
+  if(skipType){
+    var info = SKIP_INFO[skipType];
+    var out0 = "";
+    out0 += "<div class='pausebnr' style='background:"+info.color+"'>";
+    out0 += "<div style='font-size:2.6rem;margin-bottom:8px'>"+info.icon+"</div>";
+    out0 += "<div style='font-family:DM Serif Display,serif;font-size:1.4rem;margin-bottom:6px'>"+info.card+"</div>";
+    if(skipType==="manual"){
+      out0 += "<div style='font-size:.82rem;opacity:.9'>Today's workout moved to tomorrow. Your whole schedule shifts forward by a day.</div>";
+    } else {
+      out0 += "<div style='font-size:.82rem;opacity:.9'>Since "+fmtDate(parseDate(S.pause?S.pause.start:ts))+". Your cycle day is on hold until you're back.</div>";
+    }
+    out0 += "</div>";
+    if(skipType==="manual"){
+      out0 += "<button class='btn bgh' onclick='unskipDay(\""+ts+"\")'>↩ Undo - I want today's workout back</button>";
+    } else if(S.pause){
+      out0 += "<button class='btn bg' onclick='endPause()'>✅ I'm back - resume my plan</button>";
+      out0 += "<div style='font-size:.74rem;color:var(--muted);text-align:center;padding:4px 8px'>When you come back you'll ease in with "+EASE_DAYS+" lighter days before full intensity.</div>";
+    }
+    out0 += "<div class='saf'>💧 Rest, hydrate, and take care of yourself first. The plan will be right here when you're ready.</div>";
+    return out0;
+  }
+
   var cd = cycleDay(t);
   var phase = getPhase(cd);
   var p = PHASES[phase];
-  var wk = getWorkout(cd, phase);
+  var absD = absCycleDay(t);
+  var isEasing = !!(S.easing && absD && absD <= S.easing.untilAbs);
+  var wk = getWorkout(cd, phase, isEasing, ts);
   var isDone = S.dn.has(ts);
   var isPart = S.pt.has(ts);
   var aff = AFFS[phase][cd % AFFS[phase].length];
@@ -385,13 +504,18 @@ function buildToday(){
   var dayTypeLabel = wk.type==="rest"?"🌿 Rest Day":wk.type==="legs"?"🦵 Leg Day":"💪 "+wk.focus;
   var out = "";
 
+  if(isEasing){
+    var easeDayNum = EASE_DAYS - (S.easing.untilAbs - absD);
+    out += "<div class='easebnr'>🌱 Easing back in - day "+easeDayNum+" of "+EASE_DAYS+". Lighter weights, fewer sets, no pressure.</div>";
+  }
+
   // Banner
   out += "<div class='bnr' style='background:"+p.c+"'>";
   out += "<div style='display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px'>";
   out += "<div><div style='font-size:.78rem;opacity:.85'>Day "+cd+" of 30</div>";
   out += "<div style='font-family:DM Serif Display,serif;font-size:1.8rem;line-height:1;margin-bottom:2px'>"+p.l+"</div>";
   out += "<div style='font-size:.76rem;opacity:.8'>"+dayTypeLabel+"</div></div>";
-  out += "<div style='background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:700'>"+focusLabel+"</div>";
+  out += "<div style='background:rgba(255,255,255,.2);padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:700'>"+focusLabel+(isEasing?" 🌱":"")+"</div>";
   out += "</div>";
   out += "<div style='font-style:italic;font-size:.8rem;opacity:.9;line-height:1.5;border-top:1px solid rgba(255,255,255,.2);padding-top:8px;margin-top:4px'>\""+aff+"\"</div>";
   out += "</div>";
@@ -412,6 +536,29 @@ function buildToday(){
   } else if(isPart){
     out += "<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608'>◑ You showed up today - that counts!</div>";
   }
+
+  // Shift today / swap / pause controls
+  var curKey = typeKeyForWk(wk);
+  out += "<div class='card'><div class='lbl'>🔀 Swap Today's Day Type</div>";
+  out += "<div style='font-size:.74rem;color:#777;margin-bottom:10px'>Traded a rest day for a workout day (or the other way around)? Pick what today actually is - nothing else in your plan moves.</div>";
+  out += "<div class='mrow'>";
+  for(var dti=0;dti<DAY_TYPES.length;dti++){
+    var dt = DAY_TYPES[dti];
+    out += "<button class='mbtn"+(curKey===dt.k?" on":"")+"' onclick='setDayType(\""+ts+"\",\""+dt.k+"\")'>"+dt.i+" "+dt.l+"</button>";
+  }
+  out += "</div>";
+  if(wk.swapped) out += "<button class='btn bgh' style='margin-top:8px' onclick='resetDayType(\""+ts+"\")'>↩ Reset to scheduled day</button>";
+  out += "</div>";
+  if(wk.type!=="rest"){
+    out += "<button class='btn bgh' onclick='skipToday()'>⏭ Not today - shift this workout to tomorrow (and everything after)</button>";
+  }
+  out += "<div class='card'><div class='lbl'>Need a longer break?</div>";
+  out += "<div class='pillrow'>";
+  out += "<button class='pillbtn' onclick='startPause(\"sick\")'>🤒 I'm sick</button>";
+  out += "<button class='pillbtn' onclick='startPause(\"vacation\")'>✈️ On vacation</button>";
+  out += "</div>";
+  out += "<div style='font-size:.72rem;color:var(--muted)'>Pauses your plan completely - no pressure, no cycle-day progress - until you tap \"I'm back.\"</div>";
+  out += "</div>";
 
   // Period started button
   out += "<button class='btn bred' onclick='newCycleToday()'>🩸 My period started today</button>";
@@ -504,6 +651,25 @@ function buildToday(){
   return out;
 }
 
+// Build the list of dates for the current 30-workout-day window, accounting
+// for skip days (manual shift / sick / vacation) which don't count toward
+// the 30 but do occupy calendar dates - this is what makes a shifted day
+// visually push everything after it forward.
+function calendarDays(){
+  var out = [];
+  var d = parseDate(S.cs);
+  var count = 0, guard = 0;
+  while(count<30 && guard<500){
+    var ds = toStr(d);
+    var sk = S.skips[ds] || null;
+    if(!sk) count++;
+    out.push({date:new Date(d), ds:ds, skip:sk, cd: sk?null:count});
+    d = new Date(d.getTime()+86400000);
+    guard++;
+  }
+  return out;
+}
+
 // BUILD CALENDAR
 function buildCalendar(){
   if(!S.cs) return "<div style='text-align:center;padding:40px;color:var(--muted)'>Set up your cycle first</div>";
@@ -511,9 +677,8 @@ function buildCalendar(){
   var ts = toStr(t);
   var sel = S.selDate || t;
   var ss = toStr(sel);
-  var start = parseDate(S.cs);
-  var sdow = start.getDay();
-  var scd = cycleDay(sel);
+  var days = calendarDays();
+  var sdow = days.length ? days[0].date.getDay() : 0;
   var out = "";
 
   out += "<div class='card'><div class='lbl'>Cycle Calendar</div>";
@@ -523,25 +688,33 @@ function buildCalendar(){
   }
   out += "</div><div class='cal-g'>";
   for(var ei2=0;ei2<sdow;ei2++){out += "<div class='cc emp'></div>";}
-  for(var n=1;n<=30;n++){
-    var dt = new Date(start.getTime()+(n-1)*86400000);
-    var ds = toStr(dt);
+  for(var dayI=0;dayI<days.length;dayI++){
+    var day = days[dayI];
+    var ds = day.ds;
     var isT = ds===ts;
     var isSel = ds===ss;
     var isDn = S.dn.has(ds);
     var isPt = S.pt.has(ds);
-    var ph = getPhase(n);
-    var pc = PHASES[ph].c;
-    var wkk = getWorkout(n, ph);
-    var focusIcon = wkk.type==="rest"?"🌿":wkk.type==="legs"?"🦵":wkk.focus==="Arms"?"💪":wkk.focus==="Arms + Abs"?"💪🔥":wkk.focus==="High Cardio"?"🚶":wkk.focus==="Light Cardio"?"🚶":"💪";
     var cls = "cc hp";
-    if(isDn) cls += " dn";
-    else if(isPt) cls += " pt";
-    var style = "background:"+pc+";";
-    if(isSel) style += "box-shadow:0 0 0 2.5px white,0 0 0 4.5px "+pc+";";
+    var style, focusIcon;
+    if(day.skip){
+      var si = SKIP_INFO[day.skip];
+      style = "background:"+si.color+";opacity:.85;";
+      focusIcon = si.icon;
+    } else {
+      var ph = getPhase(day.cd);
+      var pc = PHASES[ph].c;
+      var wkk = getWorkout(day.cd, ph, false, day.ds);
+      focusIcon = wkk.type==="rest"?"🌿":wkk.type==="legs"?"🦵":wkk.focus==="Arms"?"💪":wkk.focus==="Arms + Abs"?"💪🔥":wkk.focus==="High Cardio"?"🚶":wkk.focus==="Light Cardio"?"🚶":"💪";
+      style = "background:"+pc+";";
+      if(wkk.swapped) style += "border:2.5px dashed #fff;";
+      if(isDn) cls += " dn";
+      else if(isPt) cls += " pt";
+    }
+    if(isSel) style += "box-shadow:0 0 0 2.5px white,0 0 0 4.5px "+(day.skip?SKIP_INFO[day.skip].color:"#999")+";";
     if(isT) style += "outline:2.5px solid white;outline-offset:-3px;font-weight:800;";
     out += "<div class='"+cls+"' style='"+style+"' onclick='selDate(\""+ds+"\")'>";
-    out += "<div class='ccd'>"+dt.getDate()+"</div>";
+    out += "<div class='ccd'>"+day.date.getDate()+"</div>";
     out += "<div class='ccc'>"+focusIcon+"</div>";
     out += "</div>";
   }
@@ -550,43 +723,78 @@ function buildCalendar(){
   out += "</div>";
 
   // Selected day detail
-  if(scd){
-    var sphase = getPhase(scd);
-    var sp = PHASES[sphase];
-    var swk = getWorkout(scd, sphase);
-    var selDs = toStr(sel);
-    var selDone = S.dn.has(selDs);
-    var selPart = S.pt.has(selDs);
-    var isToday = selDs===ts;
-    out += "<div class='card' style='border-left:4px solid "+sp.c+"'>";
-    out += "<div style='display:flex;justify-content:space-between;margin-bottom:4px'>";
-    out += "<div style='font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)'>Day "+scd+(isToday?" - Today":"")+"</div>";
+  var selSkip = S.skips[ss];
+  if(selSkip){
+    var si2 = SKIP_INFO[selSkip];
+    out += "<div class='card' style='border-left:4px solid "+si2.color+"'>";
+    out += "<div style='display:flex;justify-content:space-between;margin-bottom:8px'>";
+    out += "<div style='font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)'>"+(ss===ts?"Today":fmtShort(sel))+"</div>";
     out += "<div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(sel)+"</div></div>";
-    out += "<span class='ppill' style='background:"+sp.c+"'>"+sp.l+"</span>";
-    if(selDone) out += "<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449;font-size:.78rem'>✅ Completed!</div>";
-    else if(selPart) out += "<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608;font-size:.78rem'>◑ Partial credit</div>";
-    if(swk.type==="rest"){
-      out += "<div style='text-align:center;padding:16px 0'><div style='font-size:2rem;margin-bottom:6px'>🌿</div><div style='font-weight:700'>Rest Day</div><div style='font-size:.8rem;color:#777;margin-top:4px'>"+swk.note+"</div></div>";
-    } else if(swk.type==="legs"){
-      out += "<div style='font-weight:700;margin-bottom:8px'>🦵 Leg Day</div>";
-      for(var lii=0;lii<LEG_MOVES.length;lii++){
-        out += "<div style='font-size:.78rem;padding:4px 0;border-bottom:1px solid var(--border)'><strong>"+LEG_MOVES[lii].name+"</strong><br>"+LEG_MOVES[lii].sets+"</div>";
-      }
-    } else {
-      out += "<div style='font-weight:700;margin-bottom:8px'>"+swk.focus+"</div>";
-      for(var vii=0;vii<swk.vids.length;vii++){
-        var sv = swk.vids[vii];
-        var sbadge = sv.kg?"<span class='wbadge "+(sv.kg==="1kg"?"w1kg":"w2kg")+"'>"+sv.kg+"</span>":"";
-        out += "<div class='wr'><div class='wi'>"+sv.v.i+"</div><div style='flex:1'><div style='font-weight:600;font-size:.85rem'>"+sv.v.n+sbadge+"</div><a class='wlink' href='"+sv.v.l+"' target='_blank' style='background:"+sp.c+";margin-top:4px'>▶ YouTube</a></div></div>";
-      }
-    }
-    if(!selDone&&!selPart){
-      out += "<button class='btn bg' style='margin-top:12px' onclick='markDone(\""+selDs+"\");selDate(\""+selDs+"\")'>✓ Mark Done</button>";
-      out += "<button class='btn ba' onclick='markPartial(\""+selDs+"\");selDate(\""+selDs+"\")'>◑ Partial credit</button>";
-    } else {
-      out += "<button class='btn bgh' style='margin-top:12px' onclick='unmark(\""+selDs+"\");selDate(\""+selDs+"\")'>↩ Undo</button>";
+    out += "<div style='text-align:center;padding:12px 0'><div style='font-size:2rem;margin-bottom:6px'>"+si2.icon+"</div><div style='font-weight:700'>"+si2.label+"</div></div>";
+    if(selSkip==="manual"){
+      out += "<button class='btn bgh' onclick='unskipDay(\""+ss+"\");selDate(\""+ss+"\")'>↩ Undo this shift</button>";
+    } else if(S.pause){
+      out += "<button class='btn bg' onclick='endPause()'>✅ I'm back - resume my plan</button>";
     }
     out += "</div>";
+  } else {
+    var scd = cycleDay(sel);
+    if(scd){
+      var sphase = getPhase(scd);
+      var sp = PHASES[sphase];
+      var selAbs = absCycleDay(sel);
+      var selEasing = !!(S.easing && selAbs && selAbs<=S.easing.untilAbs);
+      var selDs = ss;
+      var swk = getWorkout(scd, sphase, selEasing, selDs);
+      var selDone = S.dn.has(selDs);
+      var selPart = S.pt.has(selDs);
+      var isToday = selDs===ts;
+      out += "<div class='card' style='border-left:4px solid "+sp.c+"'>";
+      out += "<div style='display:flex;justify-content:space-between;margin-bottom:4px'>";
+      out += "<div style='font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)'>Day "+scd+(isToday?" - Today":"")+"</div>";
+      out += "<div style='font-size:.72rem;color:var(--muted)'>"+fmtDate(sel)+"</div></div>";
+      out += "<span class='ppill' style='background:"+sp.c+"'>"+sp.l+"</span>";
+      if(selEasing) out += "<div class='easebnr'>🌱 Easing back in - lighter version</div>";
+      if(selDone) out += "<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449;font-size:.78rem'>✅ Completed!</div>";
+      else if(selPart) out += "<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608;font-size:.78rem'>◑ Partial credit</div>";
+      if(swk.type==="rest"){
+        out += "<div style='text-align:center;padding:16px 0'><div style='font-size:2rem;margin-bottom:6px'>🌿</div><div style='font-weight:700'>Rest Day</div><div style='font-size:.8rem;color:#777;margin-top:4px'>"+swk.note+"</div></div>";
+      } else if(swk.type==="legs"){
+        out += "<div style='font-weight:700;margin-bottom:8px'>🦵 Leg Day</div>";
+        for(var lii=0;lii<LEG_MOVES.length;lii++){
+          out += "<div style='font-size:.78rem;padding:4px 0;border-bottom:1px solid var(--border)'><strong>"+LEG_MOVES[lii].name+"</strong><br>"+LEG_MOVES[lii].sets+"</div>";
+        }
+      } else {
+        out += "<div style='font-weight:700;margin-bottom:8px'>"+swk.focus+"</div>";
+        for(var vii=0;vii<swk.vids.length;vii++){
+          var sv = swk.vids[vii];
+          var sbadge = sv.kg?"<span class='wbadge "+(sv.kg==="1kg"?"w1kg":"w2kg")+"'>"+sv.kg+"</span>":"";
+          out += "<div class='wr'><div class='wi'>"+sv.v.i+"</div><div style='flex:1'><div style='font-weight:600;font-size:.85rem'>"+sv.v.n+sbadge+"</div><a class='wlink' href='"+sv.v.l+"' target='_blank' style='background:"+sp.c+";margin-top:4px'>▶ YouTube</a></div></div>";
+        }
+        out += "<div class='tip' style='background:"+sp.lt+";border:1px solid "+sp.c+"33'><strong style='color:"+sp.c+"'>Tip: </strong>"+swk.tip+"</div>";
+      }
+      var selCurKey = typeKeyForWk(swk);
+      out += "<div style='margin-top:12px;padding-top:12px;border-top:1px solid var(--border)'>";
+      out += "<div class='lbl'>🔀 Swap this day</div>";
+      out += "<div class='mrow'>";
+      for(var sdti=0;sdti<DAY_TYPES.length;sdti++){
+        var sdt = DAY_TYPES[sdti];
+        out += "<button class='mbtn"+(selCurKey===sdt.k?" on":"")+"' onclick='setDayType(\""+selDs+"\",\""+sdt.k+"\");selDate(\""+selDs+"\")'>"+sdt.i+" "+sdt.l+"</button>";
+      }
+      out += "</div>";
+      if(swk.swapped) out += "<button class='btn bgh' style='margin-top:8px' onclick='resetDayType(\""+selDs+"\");selDate(\""+selDs+"\")'>↩ Reset to scheduled day</button>";
+      out += "</div>";
+      if(!selDone&&!selPart){
+        out += "<button class='btn bg' style='margin-top:12px' onclick='markDone(\""+selDs+"\");selDate(\""+selDs+"\")'>✓ Mark Done</button>";
+        out += "<button class='btn ba' onclick='markPartial(\""+selDs+"\");selDate(\""+selDs+"\")'>◑ Partial credit</button>";
+        if(swk.type!=="rest" && isToday){
+          out += "<button class='btn bgh' onclick='skipToday();selDate(\""+selDs+"\")'>⏭ Shift to tomorrow instead</button>";
+        }
+      } else {
+        out += "<button class='btn bgh' style='margin-top:12px' onclick='unmark(\""+selDs+"\");selDate(\""+selDs+"\")'>↩ Undo</button>";
+      }
+      out += "</div>";
+    }
   }
 
   // Legend
@@ -594,6 +802,10 @@ function buildCalendar(){
   for(var poi=0;poi<PO.length;poi++){
     out += "<div class='legitem'><div class='dot' style='background:"+PHASES[PO[poi]].c+"'></div>"+PLL[PO[poi]]+"</div>";
   }
+  out += "<div class='legitem'><div class='dot' style='background:"+SKIP_INFO.manual.color+"'></div>Shifted</div>";
+  out += "<div class='legitem'><div class='dot' style='background:"+SKIP_INFO.sick.color+"'></div>Sick</div>";
+  out += "<div class='legitem'><div class='dot' style='background:"+SKIP_INFO.vacation.color+"'></div>Vacation</div>";
+  out += "<div class='legitem'><div class='dot' style='border:2px dashed #999;background:transparent'></div>Swapped day</div>";
   out += "</div></div>";
   return out;
 }
@@ -685,6 +897,11 @@ function buildProgress(){
     out += "<div class='srow'><span>Cardio days done</span><span>"+stats.cardio+"</span></div>";
     out += "<div class='srow'><span>Leg days done</span><span>"+stats.legs+"</span></div>";
     out += "<div class='srow'><span>Abs sessions done</span><span>"+stats.abs+"</span></div>";
+    if(stats.sick||stats.vac||stats.shifted){
+      out += "<div class='srow'><span>🤒 Sick days</span><span>"+stats.sick+"</span></div>";
+      out += "<div class='srow'><span>✈️ Vacation days</span><span>"+stats.vac+"</span></div>";
+      out += "<div class='srow'><span>⏭ Shifted days</span><span>"+stats.shifted+"</span></div>";
+    }
     out += "<div class='srow'><span>Current streak</span><span>🔥 "+S.sk.c+" days</span></div>";
     out += "<div class='srow'><span>Best streak ever</span><span>🏆 "+S.sk.l+" days</span></div>";
     out += "</div>";
@@ -754,6 +971,35 @@ function drawChart(){
 // BUILD SETTINGS
 function buildSettings(){
   var out = "";
+
+  out += "<div class='card'><div class='lbl'>⏸ Plan Status</div>";
+  if(S.pause){
+    var pi = SKIP_INFO[S.pause.type];
+    out += "<div class='infob' style='background:#fdecea;border:1px solid "+pi.color+"55;color:"+pi.color+"'>"+pi.icon+" Paused since "+fmtDate(parseDate(S.pause.start))+"</div>";
+    out += "<button class='btn bg' onclick='endPause()'>✅ I'm back - resume my plan</button>";
+  } else if(S.easing){
+    var absNow = absCycleDay(today());
+    var left = absNow ? Math.max(0, S.easing.untilAbs - absNow + 1) : 0;
+    out += "<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449'>🌱 Easing back in - "+left+" lighter day"+(left===1?"":"s")+" left</div>";
+  } else {
+    out += "<div style='font-size:.82rem;color:#777'>Your plan is running normally.</div>";
+  }
+  var skipKeys = Object.keys(S.skips).sort();
+  if(skipKeys.length){
+    out += "<div style='font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:12px 0 4px'>Recent shifted / paused days</div>";
+    var showKeys = skipKeys.slice(-6).reverse();
+    for(var ski=0;ski<showKeys.length;ski++){
+      var skds = showKeys[ski];
+      var skt = S.skips[skds];
+      var skinfo = SKIP_INFO[skt];
+      out += "<div class='histrow'><span>"+skinfo.icon+" "+skds+" - "+skinfo.label+"</span>";
+      if(skt==="manual") out += "<span onclick='unskipDay(\""+skds+"\");setTab(\"settings\")' style='color:#e74c3c;font-weight:700;cursor:pointer'>Undo</span>";
+      else out += "<span></span>";
+      out += "</div>";
+    }
+  }
+  out += "</div>";
+
   out += "<div class='card'><div class='lbl'>🌸 Cycle Settings</div>";
   if(S.cs) out += "<div style='font-size:.8rem;color:#777;margin-bottom:10px'>Current cycle started: <strong>"+S.cs+"</strong></div>";
   out += "<div style='font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px'>Period started on</div>";
@@ -814,24 +1060,78 @@ function saveMeas(){
   }
   S.meas.push(entry);lsSave(K.MS,S.meas);setTab("measurements");
 }
+// Manually swap a specific day to a different type (rest <-> workout), independent of
+// the schedule and without shifting any other day.
+function setDayType(ds, type){
+  if(S.skips[ds]) return; // can't override a paused/shifted day
+  var idxDefault = (function(){var cd=cycleDay(parseDate(ds)); if(!cd) return null; var i=cd<=30?cd:((cd-1)%30)+1; return SPLIT[i];})();
+  if(type===idxDefault){ delete S.overrides[ds]; } else { S.overrides[ds]=type; }
+  lsSave(K.OV, S.overrides);
+  render();
+}
+function resetDayType(ds){
+  delete S.overrides[ds];
+  lsSave(K.OV, S.overrides);
+  render();
+}
+function skipToday(){
+  var ts = toStr(today());
+  if(S.skips[ts]) return;
+  S.skips[ts] = "manual";
+  lsSave(K.SP, S.skips);
+  S.dn.delete(ts); S.pt.delete(ts);
+  lsSave(K.DN,[...S.dn]); lsSave(K.PT,[...S.pt]);
+  calcStreak(); lsSave(K.SK,S.sk);
+  render();
+}
+function unskipDay(ds){
+  if(S.skips[ds]!=="manual") return;
+  delete S.skips[ds];
+  lsSave(K.SP, S.skips);
+  render();
+}
+// Start an open-ended sick/vacation pause - freezes cycle-day progress until endPause() is called
+function startPause(type){
+  if(S.pause) return;
+  S.pause = {type:type, start:toStr(today())};
+  lsSave(K.PA, S.pause);
+  S.easing = null; lsSave(K.EZ, null);
+  ensurePauseFilled();
+  render();
+}
+// Resume from a pause - removes today from the paused days and eases back in for EASE_DAYS
+function endPause(){
+  if(!S.pause) return;
+  var ts = toStr(today());
+  if(S.skips[ts]===S.pause.type) delete S.skips[ts];
+  lsSave(K.SP, S.skips);
+  S.pause = null;
+  lsSave(K.PA, null);
+  var lastAbs = 0;
+  var d = new Date(today().getTime()-86400000);
+  while(true){ var ds=toStr(d); if(!S.skips[ds]){ lastAbs = absCycleDay(d) || 0; break;} d=new Date(d.getTime()-86400000); if(dayDiff(parseDate(S.cs),d) < -1) break; }
+  S.easing = {untilAbs: lastAbs + EASE_DAYS};
+  lsSave(K.EZ, S.easing);
+  render();
+}
 function initCycle(){var el=document.getElementById("csSetup");if(!el||!el.value)return;S.cs=el.value;lsSave(K.CS,S.cs);render();}
 function updateCS(){var el=document.getElementById("csIn");if(!el||!el.value)return;S.cs=el.value;lsSave(K.CS,S.cs);render();}
 function newCycleToday(){
-  if(!confirm("Log today as the start of your new period? This will reset your cycle to Day 1.")) return;
   S.history.push({cs:S.cs,dn:[...S.dn],pt:[...S.pt],sk:S.sk});
   lsSave(K.HI,S.history);
   S.dn=new Set();S.pt=new Set();S.selDate=null;
   lsSave(K.DN,[]);lsSave(K.PT,[]);
+  S.pause=null;S.easing=null;lsSave(K.PA,null);lsSave(K.EZ,null);
   S.cs = toStr(today());
   lsSave(K.CS,S.cs);
   render();
 }
 function newCyclePrompt(){
-  if(!confirm("Start a new cycle? Your current data will be saved to history.")) return;
   S.history.push({cs:S.cs,dn:[...S.dn],pt:[...S.pt],sk:S.sk});
   lsSave(K.HI,S.history);
   S.dn=new Set();S.pt=new Set();S.selDate=null;
   lsSave(K.DN,[]);lsSave(K.PT,[]);
+  S.pause=null;S.easing=null;lsSave(K.PA,null);lsSave(K.EZ,null);
   var el = document.getElementById("csIn");
   S.cs = el?el.value:toStr(today());
   lsSave(K.CS,S.cs);render();
