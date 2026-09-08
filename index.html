@@ -45,7 +45,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--text);min
 .ebtn{flex:1;padding:10px 6px;border:2px solid var(--border);border-radius:10px;background:transparent;font-family:"DM Sans",sans-serif;font-size:.73rem;font-weight:600;cursor:pointer;text-align:center;transition:all .15s}
 .ebtn.on{border-color:#f39c12;background:#f39c12;color:#fff}
 .mpop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
-.mpopinn{background:#fff;border-radius:20px;padding:28px 24px;text-align:center;max-width:320px;width:100%}
+.mpopinn{background:#fff;border-radius:20px;padding:28px 24px;text-align:center;max-width:320px;width:100%;max-height:88vh;overflow-y:auto}
 .mpopinn h2{font-family:"DM Serif Display",serif;font-size:1.6rem;margin-bottom:8px}
 .mpopinn p{font-size:.84rem;color:#777;line-height:1.6;margin-bottom:16px}
 .cal-hr{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px}
@@ -84,6 +84,9 @@ input:focus{outline:none;border-color:var(--p)}
 .ease-banner{background:#fff3cd;border:1px solid #ffc107;border-radius:10px;padding:12px 14px;margin-bottom:12px}
 .ease-banner h4{font-size:.85rem;font-weight:700;color:#856404;margin-bottom:4px}
 .ease-banner p{font-size:.76rem;color:#856404;line-height:1.5}
+.opt-banner{background:#eef7ff;border:1px solid #a9d4f5;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.opt-banner h4{font-size:.85rem;font-weight:700;color:#1a5276;margin-bottom:4px}
+.opt-banner p{font-size:.76rem;color:#1a5276;line-height:1.5}
 .break-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .break-grid .btn{margin-bottom:0}
 /* Week type switcher */
@@ -95,6 +98,7 @@ input:focus{outline:none;border-color:var(--p)}
 .upcoming-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.84rem}
 .upcoming-item:last-child{border-bottom:none}
 .upcoming-icon{width:28px;text-align:center;font-size:1.1rem}
+.editor-btn{width:100%;padding:12px;border:none;border-radius:10px;font-family:"DM Sans",sans-serif;font-size:.84rem;font-weight:700;cursor:pointer;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -102,38 +106,46 @@ input:focus{outline:none;border-color:var(--p)}
 <script>
 // ═══════════════════════════════════════════════════
 // PLAN SEQUENCES
-// Normal week: Cardio Arms Cardio Rest Cardio Arms Rest (7 steps)
-// Shoot week:  Tue=Cardio Thu=Arms Sat=Cardio (rest other days)
-// planIdx only advances on done/partial - YOU control everything
+// Both Normal and Shoot weeks are FIXED to days of the calendar week.
+// Normal week (5 workouts/week):
+//   Mon = cardio30 + arms10   Tue = cardio30 only
+//   Wed = arms20 + abs10      Thu = cardio30 only
+//   Fri = cardio30 + arms20   Sat/Sun = rest
+// Shoot week (3 workouts/week):
+//   Mon = optional 15-min flex session (skip is fine)
+//   Tue = cardio30 + arms10
+//   Wed = rest (shoot day) - optional 15-min cardio
+//   Thu = cardio30 only
+//   Fri = rest (shoot day) - optional 15-min cardio
+//   Sat = arms20 + abs10
+//   Sun = rest
 // ═══════════════════════════════════════════════════
 
-// Normal week sequence (repeating 7-step cycle)
-var NORMAL_PLAN = [
-  {t:"cardio"},
-  {t:"arms"},
-  {t:"cardio"},
-  {t:"rest", note:"Rest day. Recovery is where results happen. Come back strong tomorrow."},
-  {t:"cardio"},
-  {t:"arms"},
-  {t:"rest", note:"Rest day. Well deserved. See you tomorrow!"}
-];
-
-// Shoot week - fixed to days of calendar week
-// Mon=rest, Tue=cardio, Wed=rest(shoot), Thu=arms, Fri=rest(shoot), Sat=cardio, Sun=rest
-var SHOOT_PLAN = {
-  0:"rest",  // Sun
-  1:"rest",  // Mon
-  2:"cardio",// Tue
-  3:"rest",  // Wed - shoot day
-  4:"arms",  // Thu
-  5:"rest",  // Fri - shoot day
-  6:"cardio" // Sat
+// day-of-week keys: 0=Sun,1=Mon,2=Tue,3=Wed,4=Thu,5=Fri,6=Sat
+var NORMAL_PLAN = {
+  0:"rest",
+  1:"cardio_arms10",
+  2:"cardio",
+  3:"arms20_abs10",
+  4:"cardio",
+  5:"cardio_arms20",
+  6:"rest"
 };
+
+var SHOOT_PLAN = {
+  0:"rest",
+  1:"optional15",
+  2:"cardio_arms10",
+  3:"rest",
+  4:"cardio",
+  5:"rest",
+  6:"arms20_abs10"
+};
+
 var SHOOT_NOTES = {
   0:"Rest day. Enjoy!",
-  1:"Rest day. Shooting prep day.",
-  3:"Shooting day! Channel energy into creating great content.",
-  5:"Shoot day! You are building something amazing.",
+  3:"Shooting day! Rest is completely fine, or a light 15-min cardio if you feel like moving.",
+  5:"Shoot day! You are building something amazing - rest or a light 15-min cardio, your call."
 };
 
 var PHASES = {
@@ -150,9 +162,14 @@ var MONS = ["January","February","March","April","May","June","July","August","S
 var MFIELDS = ["weight","waist","hips","arms","thighs","calves","ankles","wrists","lowerBelly","upperBelly","neck","chest"];
 var MLABELS = {weight:"Weight (kg)",waist:"Waist (cm)",hips:"Hips (cm)",arms:"Arms (cm)",thighs:"Thighs (cm)",calves:"Calves (cm)",ankles:"Ankles (cm)",wrists:"Wrists (cm)",lowerBelly:"Lower Belly (cm)",upperBelly:"Upper Belly (cm)",neck:"Neck (cm)",chest:"Chest (cm)"};
 
+// NOTE: workout15 link is still a placeholder (l:"#") - send that one whenever you're ready.
 var VIDS = {
-  cardio:{i:"🚶",n:"30 Min Boosted Fitness Walk",d:"Walk at Home - Leslie Sansone",l:"https://youtu.be/cvEJ5WFk2KE"},
-  arms:{i:"💪",n:"20-Min Standing Arm Workout",d:"fitbymik - No pushups",l:"https://youtu.be/M5LcX_dpL34"}
+  cardio30:{i:"🚶",n:"30 Min Boosted Fitness Walk",d:"Walk at Home - Leslie Sansone",l:"https://youtu.be/cvEJ5WFk2KE"},
+  arms20:{i:"💪",n:"20-Min Standing Arm Workout",d:"fitbymik - No pushups",l:"https://youtu.be/M5LcX_dpL34"},
+  arms10:{i:"💪",n:"10-Min Arms Workout",d:"Tap play to see the title",l:"https://youtu.be/onLTHQ1KE50"},
+  abs10:{i:"🔥",n:"10-Min Abs Workout",d:"Tap play to see the title",l:"https://youtu.be/KVt_uBX-XQw"},
+  cardio15:{i:"🚶",n:"15-Min Cardio Workout",d:"Tap play to see the title",l:"https://youtu.be/u08lo0bESJc"},
+  workout15:{i:"✨",n:"15-Min Flex Workout",d:"Link to be added",l:"#"}
 };
 
 var WARMUP = ["Shoulder rolls - 10 forward, 10 back","Neck rolls - slow, 5 each direction","Ankle circles - 10 each foot","Arm circles - 10 small, 10 large each arm","March in place - 1 minute, knees low"];
@@ -182,7 +199,7 @@ var EASE5 = [
   {t:"easedone", label:"Ease Back - Day 5 of 5", note:"Back to your normal plan. Amazing comeback!"}
 ];
 
-var K = {CS:"wt7_cs",PIDX:"wt7_pidx",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype"};
+var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype"};
 function lsGet(k,fb){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch(e){return fb;}}
 function lsSave(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 
@@ -199,7 +216,6 @@ function getPhase(cd){if(cd<=3)return"menstrual";if(cd<=12)return"follicular";if
 
 var S = {
   cs:    lsGet(K.CS, null),
-  pidx:  lsGet(K.PIDX, 0),
   dlog:  lsGet(K.DLOG, {}),
   sk:    lsGet(K.SK, {c:0,l:0}),
   mood:  lsGet(K.MD, {}),
@@ -214,7 +230,8 @@ var S = {
   etype: lsGet(K.ETYPE, 3),
   wtype: lsGet(K.WTYPE, "normal"), // "normal" or "shoot"
   tab:   "today",
-  pendMs:null
+  pendMs:null,
+  editDate:null
 };
 
 function cycleDay(date){
@@ -224,33 +241,28 @@ function cycleDay(date){
   return((d-1)%30)+1;
 }
 
-// GET CURRENT STEP FOR NORMAL WEEK
-function getNormalStep(idx){
-  return NORMAL_PLAN[idx%NORMAL_PLAN.length];
-}
-
-// GET STEP FOR SHOOT WEEK (based on day of week)
-function getShootStep(date){
+// Get the fixed step-type for a given date, based on day-of-week and current week type
+function getStepType(date, wtype){
   var dow=date.getDay();
-  var t=SHOOT_PLAN[dow];
-  var note=SHOOT_NOTES[dow]||"Rest day. Your plan waits for you.";
-  return{t:t,note:note};
+  var plan = wtype==="shoot" ? SHOOT_PLAN : NORMAL_PLAN;
+  return plan[dow];
 }
 
-// GET TODAY'S WORKOUT CONTENT
+// GET TODAY'S / A GIVEN DAY'S WORKOUT CONTENT
 function buildWk(stepType, phase){
   var heavy=["follicular","ovulation","lutealEarly"].indexOf(phase)>=0;
   var kg=heavy?"2kg":"1kg";
-  if(stepType==="cardio") return{type:"cardio",vids:[{v:VIDS.cardio,kg:null}],tip:phase==="ovulation"?"Peak energy day - push your pace the full 30 mins! This is your window.":"March with purpose, swing your arms, breathe steadily. 30 mins burns real fat."};
-  if(stepType==="arms") return{type:"arms",vids:[{v:VIDS.arms,kg:kg}],tip:"Slow your reps - 3 counts down, 1 up. Makes "+kg+" feel twice as hard. Add 5 pulses at end of each move."};
-  if(stepType==="easewalk") return{type:"ease",vids:[{v:VIDS.cardio,kg:null}],tip:"Welcome back! Take it very easy. Just movement today."};
-  if(stepType==="easearms1") return{type:"ease",vids:[{v:VIDS.arms,kg:"1kg"}],tip:"Light arms with 1kg only. Slow controlled movements."};
-  if(stepType==="easearms") return{type:"ease",vids:[{v:VIDS.cardio,kg:null},{v:VIDS.arms,kg:"1kg"}],tip:"Cardio walk then light arms. Almost fully back!"};
+  if(stepType==="cardio") return{type:"workout",focus:"Cardio Day 🚶",vids:[{v:VIDS.cardio30,kg:null}],tip:phase==="ovulation"?"Peak energy day - push your pace the full 30 mins! This is your window.":"March with purpose, swing your arms, breathe steadily. 30 mins burns real fat."};
+  if(stepType==="cardio_arms10") return{type:"workout",focus:"Cardio + Arms Day 🚶💪",vids:[{v:VIDS.cardio30,kg:null},{v:VIDS.arms10,kg:kg}],tip:"Finish the full 30-min walk, then go straight into the 10-min arms while you're warm."};
+  if(stepType==="arms20_abs10") return{type:"workout",focus:"Arms + Abs Day 💪🔥",vids:[{v:VIDS.arms20,kg:kg},{v:VIDS.abs10,kg:null}],tip:"Slow your arm reps - 3 counts down, 1 up. Keep your core braced through the abs set."};
+  if(stepType==="cardio_arms20") return{type:"workout",focus:"Cardio + Arms Day 🚶💪",vids:[{v:VIDS.cardio30,kg:null},{v:VIDS.arms20,kg:kg}],tip:"End-of-week push - full cardio, then the full 20-min arms session."};
+  if(stepType==="optional15") return{type:"optional",focus:"Optional 15-Min Session",vids:[{v:VIDS.workout15,kg:null}],tip:"Totally optional today. Only do this if you genuinely have the time and energy - skipping is completely fine."};
+  if(stepType==="easewalk") return{type:"ease",vids:[{v:VIDS.cardio30,kg:null}],tip:"Welcome back! Take it very easy. Just movement today."};
+  if(stepType==="easearms1") return{type:"ease",vids:[{v:VIDS.arms10,kg:"1kg"}],tip:"Light arms with 1kg only. Slow controlled movements."};
+  if(stepType==="easearms") return{type:"ease",vids:[{v:VIDS.cardio30,kg:null},{v:VIDS.arms10,kg:"1kg"}],tip:"Cardio walk then light arms. Almost fully back!"};
   if(stepType==="easedone") return{type:"easedone"};
-  return{type:"rest"};
+  return{type:"rest",optVids:[{v:VIDS.cardio15,kg:null}],optTip:"Resting is completely fine - a light 15-min cardio is only there if you feel like moving."};
 }
-
-function advance(){S.pidx++;lsSave(K.PIDX,S.pidx);}
 
 function calcStreak(){
   var keys=Object.keys(S.dlog).filter(function(k){var v=S.dlog[k];return v==="done"||v==="partial";});
@@ -303,6 +315,9 @@ function render(){
     pop.innerHTML="<div class='mpopinn'><div style='font-size:3rem;margin-bottom:12px'>🏆</div><h2>"+ms+" Day Streak!</h2><p>"+MMSGS[ms]+"</p><button class='btn bg' onclick='this.closest(\".mpop\").remove()'>Keep Going 💪</button></div>";
     app.appendChild(pop);
   }
+  if(S.editDate){
+    app.appendChild(buildDayEditor(S.editDate));
+  }
   if(S.tab==="progress") setTimeout(drawChart,100);
 }
 
@@ -310,7 +325,6 @@ function buildToday(){
   var t=today(),ts=toStr(t),cd=cycleDay(t)||1,phase=getPhase(cd),p=PHASES[phase];
   var todayLog=S.dlog[ts];
   var aff=AFFS[phase][cd%AFFS[phase].length];
-  var isShoot=S.wtype==="shoot";
   var out="";
 
   // Determine workout
@@ -323,19 +337,13 @@ function buildToday(){
     wk.label=eStep.label;wk.note=stepNote;
   } else if(S.stat==="sick"||S.stat==="vacation"){
     wk={type:S.stat};
-  } else if(isShoot){
-    var sStep=getShootStep(t);
-    stepType=sStep.t;stepNote=sStep.note;
-    wk=buildWk(stepType,phase);
-    if(wk.type==="rest") wk.note=stepNote;
   } else {
-    var nStep=getNormalStep(S.pidx);
-    stepType=nStep.t;stepNote=nStep.note;
+    stepType=getStepType(t,S.wtype);
     wk=buildWk(stepType,phase);
-    if(wk.type==="rest") wk.note=stepNote;
+    if(wk.type==="rest") wk.note = S.wtype==="shoot" ? (SHOOT_NOTES[t.getDay()]||"Rest day. Your plan waits for you.") : (t.getDay()===0?"Rest day. Recovery is where results happen. Come back strong tomorrow.":"Rest day. Well deserved. See you tomorrow!");
   }
 
-  var focusLabel=wk.type==="cardio"?"Cardio Day 🚶":wk.type==="arms"?"Arms Day 💪":wk.type==="sick"?"Sick Rest":wk.type==="vacation"?"Vacation":wk.type==="ease"||wk.type==="easedone"?"Ease Back":"Rest Day";
+  var focusLabel = wk.focus || (wk.type==="sick"?"Sick Rest":wk.type==="vacation"?"Vacation":(wk.type==="ease"||wk.type==="easedone")?"Ease Back":"Rest Day");
 
   // BANNER
   out+="<div class='bnr' style='background:"+p.c+"'>";
@@ -357,15 +365,16 @@ function buildToday(){
   out+="<div class='card'><div class='lbl'>This week is a...</div>";
   out+="<div class='week-switcher'>";
   out+="<button class='wtype-btn"+(S.wtype==="normal"?" on":"")+"' onclick='setWeekType(\"normal\")'><span class='wt-icon'>💪</span>Normal Week<br><span style='font-size:.68rem;opacity:.7'>5 workout days</span></button>";
-  out+="<button class='wtype-btn"+(S.wtype==="shoot"?" on":"")+"' onclick='setWeekType(\"shoot\")'><span class='wt-icon'>🎬</span>Shooting Week<br><span style='font-size:.68rem;opacity:.7'>Tue · Thu · Sat</span></button>";
+  out+="<button class='wtype-btn"+(S.wtype==="shoot"?" on":"")+"' onclick='setWeekType(\"shoot\")'><span class='wt-icon'>🎬</span>Shooting Week<br><span style='font-size:.68rem;opacity:.7'>3 workout days</span></button>";
   out+="</div></div>";
 
   // STATUS BANNERS
   if(todayLog==="done") out+="<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449'>✅ Done today - amazing work Mansi!</div>";
   else if(todayLog==="partial") out+="<div class='infob' style='background:#fef9e7;border:1px solid #f9ca24;color:#7d6608'>◑ You showed up - that always counts!</div>";
-  else if(todayLog==="unplanned") out+="<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276'>🛌 Unplanned rest taken. Same workout waits for you tomorrow!</div>";
+  else if(todayLog==="unplanned") out+="<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276'>🛌 Unplanned rest taken.</div>";
   else if(todayLog==="sick") out+="<div class='infob' style='background:#fdecea;border:1px solid #f5b7b1;color:#922b21'>🤒 Sick rest logged. Rest up and come back when ready!</div>";
   else if(todayLog==="vacation") out+="<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276'>🏖️ Vacation logged. Enjoy! Plan waits for you.</div>";
+  else if(todayLog==="rest") out+="<div class='infob' style='background:#f0f0f0;border:1px solid #ddd;color:#555'>🌿 Rest day logged.</div>";
 
   // PERIOD BUTTON
   out+="<button class='btn bred' onclick='newCycleToday()'>🩸 My period started today</button>";
@@ -405,22 +414,57 @@ function buildToday(){
       out+="<button class='btn bg' onclick='markEaseDone(\""+ts+"\")'>✓ Done - next ease step tomorrow</button>";
       out+="<button class='btn ba' onclick='markEasePartial(\""+ts+"\")'>◑ Partial - still counts</button>";
     } else {
-      out+="<button class='btn bgh' onclick='undoLog(\""+ts+"\",false)'>↩ Undo</button>";
+      out+="<button class='btn bgh' onclick='openDayEditor(\""+ts+"\")'>✎ Edit today's log</button>";
     }
     out+="<div class='saf'>💧 Always hydrate<br><strong>Stop immediately</strong> if you feel bone pain or dizziness</div>";
     return out;
   }
 
-  // NORMAL PLAN
+  // NORMAL / SHOOT WEEK, FIXED SCHEDULE
   if(wk.type==="rest"){
     out+="<div class='card' style='text-align:center;padding:28px 20px'>";
     out+="<div style='font-size:2.8rem;margin-bottom:8px'>🌿</div>";
     out+="<div style='font-family:DM Serif Display,serif;font-size:1.3rem;margin-bottom:8px'>Rest Day</div>";
     out+="<div style='font-size:.82rem;color:#777;line-height:1.7'>"+wk.note+"</div></div>";
-    if(!todayLog&&!isShoot){
-      out+="<button class='btn bg' onclick='markDone(\""+ts+"\")'>✓ Rest day done - next workout tomorrow</button>";
-    } else if(todayLog){
-      out+="<button class='btn bgh' onclick='undoLog(\""+ts+"\",true)'>↩ Undo</button>";
+    if(wk.optVids){
+      out+="<div class='opt-banner'><h4>✨ Optional 15-Min Cardio</h4><p>"+wk.optTip+"</p></div>";
+      out+="<div class='card'><div class='lbl'>Optional</div>";
+      for(var rvi=0;rvi<wk.optVids.length;rvi++){
+        var rvitem=wk.optVids[rvi];
+        out+="<div class='wr'><div class='wi'>"+rvitem.v.i+"</div><div style='flex:1'>";
+        out+="<div style='font-weight:600;font-size:.92rem;margin-bottom:2px'>"+rvitem.v.n+"</div>";
+        out+="<div style='font-size:.76rem;color:var(--muted);margin-bottom:2px'>"+rvitem.v.d+"</div>";
+        out+="<a class='wlink' href='"+rvitem.v.l+"' target='_blank' style='background:"+p.c+"'>▶ Open on YouTube</a></div></div>";
+      }
+      out+="</div>";
+    }
+    if(!todayLog){
+      if(wk.optVids){
+        out+="<button class='btn bg' onclick='markDone(\""+ts+"\")'>✓ Did the optional cardio</button>";
+        out+="<button class='btn bgh' onclick='markDone(\""+ts+"\",\"rest\")'>🌿 Just resting today</button>";
+      } else {
+        out+="<button class='btn bg' onclick='markDone(\""+ts+"\")'>✓ Log rest day</button>";
+      }
+    } else {
+      out+="<button class='btn bgh' onclick='openDayEditor(\""+ts+"\")'>✎ Edit today's log</button>";
+    }
+  } else if(wk.type==="optional"){
+    // Optional / flex sessions (shoot-week Monday)
+    out+="<div class='opt-banner'><h4>✨ "+wk.focus+"</h4><p>"+wk.tip+"</p></div>";
+    out+="<div class='card'><div class='lbl'>Optional</div>";
+    for(var ovi=0;ovi<wk.vids.length;ovi++){
+      var ovitem=wk.vids[ovi];
+      out+="<div class='wr'><div class='wi'>"+ovitem.v.i+"</div><div style='flex:1'>";
+      out+="<div style='font-weight:600;font-size:.92rem;margin-bottom:2px'>"+ovitem.v.n+"</div>";
+      out+="<div style='font-size:.76rem;color:var(--muted);margin-bottom:2px'>"+ovitem.v.d+"</div>";
+      out+="<a class='wlink' href='"+ovitem.v.l+"' target='_blank' style='background:"+p.c+"'>▶ Open on YouTube</a></div></div>";
+    }
+    out+="</div>";
+    if(!todayLog){
+      out+="<button class='btn bg' onclick='markDone(\""+ts+"\")'>✓ Did it!</button>";
+      out+="<button class='btn bgh' onclick='markDone(\""+ts+"\",\"rest\")'>🌿 Skipping - resting instead</button>";
+    } else {
+      out+="<button class='btn bgh' onclick='openDayEditor(\""+ts+"\")'>✎ Edit today's log</button>";
     }
   } else {
     // WORKOUT DAY
@@ -451,9 +495,9 @@ function buildToday(){
       out+="<button class='btn bred' style='background:#e74c3c' onclick='logSick(\""+ts+"\")'>🤒 I am sick</button></div>";
     } else if(todayLog==="unplanned"){
       out+="<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276'>🛌 Rest taken. Same workout waits tomorrow!</div>";
-      out+="<button class='btn bgh' onclick='undoLog(\""+ts+"\",false)'>↩ Actually I can workout!</button>";
+      out+="<button class='btn bgh' onclick='openDayEditor(\""+ts+"\")'>✎ Edit today's log</button>";
     } else {
-      out+="<button class='btn bgh' onclick='undoLog(\""+ts+"\",true)'>↩ Undo</button>";
+      out+="<button class='btn bgh' onclick='openDayEditor(\""+ts+"\")'>✎ Edit today's log</button>";
     }
   }
 
@@ -473,7 +517,7 @@ function buildToday(){
     out+="<div style='background:#f9f9f9;border-radius:10px;padding:12px 14px;font-size:.85rem;color:#444;font-style:italic'>\""+itn+"\"</div>";
     out+="<button class='btn bgh' style='margin-top:8px' onclick='clearInt(\""+wkey+"\")'>Change</button>";
   } else {
-    out+="<input type='text' id='intInput' placeholder='e.g. Do all 3 cardio sessions this week'/>";
+    out+="<input type='text' id='intInput' placeholder='e.g. Do all 5 sessions this week'/>";
     out+="<button class='btn bg' onclick='saveInt(\""+wkey+"\")'>Set Intention</button>";
   }
   out+="</div>";
@@ -484,30 +528,25 @@ function buildToday(){
 function buildCalendar(){
   if(!S.cs)return"<div style='text-align:center;padding:40px;color:var(--muted)'>Set up your cycle first</div>";
   var t=today(),ts=toStr(t),start=parseDate(S.cs),sdow=start.getDay();
-  var isShoot=S.wtype==="shoot";
   var out="";
 
   out+="<div class='card'><div class='lbl'>Cycle Calendar</div>";
+  out+="<div style='font-size:.72rem;color:var(--muted);margin-bottom:8px'>Tap any past or today's date to mark or fix its log.</div>";
   out+="<div class='cal-hr'>";
   for(var di=0;di<DOW.length;di++) out+="<div style='text-align:center;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase'>"+DOW[di]+"</div>";
   out+="</div><div class='cal-g'>";
   for(var ei2=0;ei2<sdow;ei2++) out+="<div class='cc emp'></div>";
 
-  var pIdx=0;
   for(var n=1;n<=30;n++){
     var dt=new Date(start.getTime()+(n-1)*86400000);
     var ds=toStr(dt);
     var isT=ds===ts;
+    var isPastOrToday = dt<=t;
     var logV=S.dlog[ds];
 
-    // Get what step this day shows
-    var stT;
-    if(isShoot){stT=SHOOT_PLAN[dt.getDay()];}
-    else{stT=NORMAL_PLAN[pIdx%NORMAL_PLAN.length].t;}
-    if(logV==="done"||logV==="partial"){if(!isShoot)pIdx++;}
-
-    var stepIcon=stT==="cardio"?"🚶":stT==="arms"?"💪":"🌿";
-    var ph=getPhase(n),pc=PHASES[ph].c;
+    var stT=getStepType(dt,S.wtype);
+    var stepIcon = (stT==="cardio")?"🚶" : (stT==="cardio_arms10"||stT==="cardio_arms20")?"🚶💪" : (stT==="arms20_abs10")?"💪🔥" : (stT==="optional15")?"✨" : "🌿";
+    var ph=getPhase(cycleDay(dt)||1),pc=PHASES[ph].c;
     var cls="cc hp";
     if(logV==="done") cls+=" dn";
     else if(logV==="partial") cls+=" pt";
@@ -516,7 +555,8 @@ function buildCalendar(){
     else if(logV==="vacation") cls+=" vk";
     else if(logV==="unplanned") cls+=" rs";
     if(isT) cls+=" cur";
-    out+="<div class='"+cls+"' style='background:"+pc+";"+( isT?"outline:3px solid white;outline-offset:-3px;font-weight:800;":"")+"'>";
+    var clickAttr = isPastOrToday ? " onclick='openDayEditor(\""+ds+"\")'" : "";
+    out+="<div class='"+cls+"'"+clickAttr+" style='background:"+pc+";"+( isT?"outline:3px solid white;outline-offset:-3px;font-weight:800;":"")+(isPastOrToday?"":"opacity:.55;cursor:default;")+"'>";
     out+="<div class='ccd'>"+dt.getDate()+"</div><div class='ccc'>"+stepIcon+"</div></div>";
   }
   out+="</div></div>";
@@ -524,28 +564,45 @@ function buildCalendar(){
   // Upcoming
   out+="<div class='card'><div class='lbl'>Coming Up</div>";
   for(var pi2=0;pi2<7;pi2++){
-    var upStep;
-    if(isShoot){
-      var upDt=new Date(today().getTime()+pi2*86400000);
-      upStep=SHOOT_PLAN[upDt.getDay()];
-    } else {
-      upStep=NORMAL_PLAN[(S.pidx+pi2)%NORMAL_PLAN.length].t;
-    }
-    var upIcon=upStep==="cardio"?"🚶":upStep==="arms"?"💪":"🌿";
-    var upLabel=upStep==="cardio"?"Cardio":upStep==="arms"?"Arms":"Rest";
+    var upDate=new Date(today().getTime()+pi2*86400000);
+    var upStep=getStepType(upDate,S.wtype);
+    var upIcon = (upStep==="cardio")?"🚶" : (upStep==="cardio_arms10"||upStep==="cardio_arms20")?"🚶💪" : (upStep==="arms20_abs10")?"💪🔥" : (upStep==="optional15")?"✨" : "🌿";
+    var upLabelMap={cardio:"Cardio",cardio_arms10:"Cardio + Arms",cardio_arms20:"Cardio + Arms",arms20_abs10:"Arms + Abs",optional15:"Optional 15-min",rest:"Rest (optional cardio)"};
+    var upLabel=upLabelMap[upStep]||"Rest";
     var upColor=pi2===0?"color:var(--p);font-weight:700":"";
     var upTag=pi2===0?" <span style='font-size:.65rem;background:#eafaf1;color:#27ae60;padding:2px 6px;border-radius:99px;font-weight:700'>Next</span>":"";
-    var upDate=new Date(today().getTime()+pi2*86400000);
     var upDateStr=DOW[upDate.getDay()]+", "+upDate.getDate()+" "+MONS[upDate.getMonth()].slice(0,3);
     out+="<div class='upcoming-item' style='"+upColor+"'><div class='upcoming-icon'>"+upIcon+"</div><div style='flex:1'>"+upLabel+upTag+"</div><div style='font-size:.72rem;color:var(--muted)'>"+upDateStr+"</div></div>";
   }
   out+="</div>";
 
-  out+="<div class='card'><div class='lbl'>Legend</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:.75rem'><div>✓ = Completed</div><div>◑ = Partial</div><div>z = Rest done</div><div>🤒 = Sick</div><div>🏖️ = Vacation</div><div></div></div></div>";
+  out+="<div class='card'><div class='lbl'>Legend</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:.75rem'><div>✓ = Completed</div><div>◑ = Partial</div><div>z = Rest logged</div><div>🤒 = Sick</div><div>🏖️ = Vacation</div><div></div></div></div>";
   out+="<div class='card'><div class='lbl'>Phase Guide</div><div class='legrow'>";
   for(var poi=0;poi<PO.length;poi++) out+="<div class='legitem'><div class='dot' style='background:"+PHASES[PO[poi]].c+"'></div>"+PLL[PO[poi]]+"</div>";
   out+="</div></div>";
   return out;
+}
+
+// Manual day editor modal - lets Mansi mark/fix any past or today's log
+function buildDayEditor(ds){
+  var dt=parseDate(ds);
+  var dLabel=DOW[dt.getDay()]+", "+dt.getDate()+" "+MONS[dt.getMonth()];
+  var cur=S.dlog[ds];
+  var pop=document.createElement("div");pop.className="mpop";
+  var inn="<div class='mpopinn'>";
+  inn+="<h2 style='font-size:1.3rem'>"+dLabel+"</h2>";
+  inn+="<p>"+(cur?"Currently logged as: <strong>"+cur+"</strong>":"No log yet for this day.")+"</p>";
+  inn+="<button class='editor-btn' style='background:#2ecc71;color:#fff' onclick='setDayLog(\""+ds+"\",\"done\")'>✓ Mark Done</button>";
+  inn+="<button class='editor-btn' style='background:#f39c12;color:#fff' onclick='setDayLog(\""+ds+"\",\"partial\")'>◑ Mark Partial</button>";
+  inn+="<button class='editor-btn' style='background:#f0f0f0;color:#555' onclick='setDayLog(\""+ds+"\",\"rest\")'>🌿 Mark Rest</button>";
+  inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"unplanned\")'>🛌 Unplanned Rest</button>";
+  inn+="<button class='editor-btn' style='background:#fdecea;color:#922b21' onclick='setDayLog(\""+ds+"\",\"sick\")'>🤒 Sick</button>";
+  inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"vacation\")'>🏖️ Vacation</button>";
+  if(cur) inn+="<button class='editor-btn' style='background:#fff;border:2px solid #e74c3c;color:#e74c3c' onclick='setDayLog(\""+ds+"\",null)'>✕ Clear Log</button>";
+  inn+="<button class='editor-btn' style='background:transparent;color:#999' onclick='closeDayEditor()'>Cancel</button>";
+  inn+="</div>";
+  pop.innerHTML=inn;
+  return pop;
 }
 
 function buildMeasurements(){
@@ -653,15 +710,24 @@ function buildSettings(){
   out+="<input type='date' id='csIn' value='"+(S.cs||toStr(today()))+"'/>";
   out+="<button class='btn bg' onclick='updateCS()'>Update Cycle Start</button>";
   out+="<button class='btn bo' onclick='newCyclePrompt()'>🌸 Start New Cycle</button></div>";
-  out+="<div class='card'><div class='lbl'>📋 Normal Week Split</div>";
+  out+="<div class='card'><div class='lbl'>📋 Normal Week Split (5 workouts/week)</div>";
   out+="<div style='font-size:.78rem;color:#555;line-height:2;background:#f9f9f9;border-radius:10px;padding:10px 14px'>";
-  out+="<div>Day 1 - Cardio 🚶</div><div>Day 2 - Arms 💪</div><div>Day 3 - Cardio 🚶</div>";
-  out+="<div>Day 4 - Rest 🌿</div><div>Day 5 - Cardio 🚶</div><div>Day 6 - Arms 💪</div><div>Day 7 - Rest 🌿</div>";
-  out+="<div style='color:var(--muted);font-size:.74rem;margin-top:6px'>Then repeats. Plan only moves forward when YOU mark it done.</div></div></div>";
-  out+="<div class='card'><div class='lbl'>🎬 Shooting Week Split</div>";
+  out+="<div>Monday - Cardio 30 min 🚶 + Arms 10 min 💪</div>";
+  out+="<div>Tuesday - Cardio 30 min 🚶</div>";
+  out+="<div>Wednesday - Arms 20 min 💪 + Abs 10 min 🔥</div>";
+  out+="<div>Thursday - Cardio 30 min 🚶</div>";
+  out+="<div>Friday - Cardio 30 min 🚶 + Arms 20 min 💪</div>";
+  out+="<div>Saturday - Rest 🌿 (optional 15-min cardio)</div><div>Sunday - Rest 🌿 (optional 15-min cardio)</div>";
+  out+="<div style='color:var(--muted);font-size:.74rem;margin-top:6px'>Days are fixed to the calendar week - the plan doesn't shift based on what you mark done.</div></div></div>";
+  out+="<div class='card'><div class='lbl'>🎬 Shooting Week Split (3 workouts/week)</div>";
   out+="<div style='font-size:.78rem;color:#555;line-height:2;background:#f9f9f9;border-radius:10px;padding:10px 14px'>";
-  out+="<div>Monday - Rest</div><div>Tuesday - Cardio 🚶</div><div>Wednesday - Rest (Shoot day)</div>";
-  out+="<div>Thursday - Arms 💪</div><div>Friday - Rest (Shoot day)</div><div>Saturday - Cardio 🚶</div><div>Sunday - Rest</div></div></div>";
+  out+="<div>Monday - Optional 15-min flex session ✨ (skip is fine)</div>";
+  out+="<div>Tuesday - Cardio 30 min 🚶 + Arms 10 min 💪</div>";
+  out+="<div>Wednesday - Rest 🌿 (shoot day, optional 15-min cardio)</div>";
+  out+="<div>Thursday - Cardio 30 min 🚶</div>";
+  out+="<div>Friday - Rest 🌿 (shoot day, optional 15-min cardio)</div>";
+  out+="<div>Saturday - Arms 20 min 💪 + Abs 10 min 🔥</div>";
+  out+="<div>Sunday - Rest 🌿 (optional 15-min cardio)</div></div></div>";
   out+="<div class='card'><div class='lbl'>📊 Cycle History</div>";
   if(!S.hist.length){out+="<div style='font-size:.82rem;color:var(--muted);text-align:center;padding:12px'>No previous cycles yet</div>";}
   else{
@@ -681,9 +747,8 @@ function renderSetup(app){
 
 function setTab(t){S.tab=t;render();window.scrollTo(0,0);}
 function setWeekType(t){S.wtype=t;lsSave(K.WTYPE,t);render();}
-function markDone(ts){S.dlog[ts]="done";lsSave(K.DLOG,S.dlog);if(S.wtype==="normal")advance();calcStreak();render();}
-function markPartial(ts){S.dlog[ts]="partial";lsSave(K.DLOG,S.dlog);if(S.wtype==="normal")advance();calcStreak();render();}
-function undoLog(ts,wasAdv){if(wasAdv&&S.wtype==="normal"&&S.pidx>0){S.pidx--;lsSave(K.PIDX,S.pidx);}delete S.dlog[ts];lsSave(K.DLOG,S.dlog);calcStreak();render();}
+function markDone(ts,status){S.dlog[ts]=status||"done";lsSave(K.DLOG,S.dlog);calcStreak();render();}
+function markPartial(ts){S.dlog[ts]="partial";lsSave(K.DLOG,S.dlog);calcStreak();render();}
 function logUnplanned(ts){S.dlog[ts]="unplanned";lsSave(K.DLOG,S.dlog);render();}
 function logSick(ts){if(!confirm("Log today as sick? Plan pauses until you tap I am back."))return;S.dlog[ts]="sick";S.stat="sick";lsSave(K.DLOG,S.dlog);lsSave(K.STAT,S.stat);render();}
 function logVacation(ts){if(!confirm("Log today as vacation? Plan pauses until you tap I am back."))return;S.dlog[ts]="vacation";S.stat="vacation";lsSave(K.DLOG,S.dlog);lsSave(K.STAT,S.stat);render();}
@@ -697,10 +762,21 @@ function saveInt(key){var el=document.getElementById("intInput");if(!el||!el.val
 function clearInt(key){delete S.intns[key];lsSave(K.IT,S.intns);render();}
 function saveGoal(){var el=document.getElementById("goalIn");if(!el)return;var v=parseInt(el.value);if(!v||v<1)return;S.goal=v;lsSave(K.MG,v);render();}
 function saveMeas(){var entry={date:toStr(today())};for(var fi=0;fi<MFIELDS.length;fi++){var el=document.getElementById("meas_"+MFIELDS[fi]);if(el&&el.value)entry[MFIELDS[fi]]=parseFloat(el.value);}S.meas.push(entry);lsSave(K.MS,S.meas);setTab("measurements");}
-function initCycle(){var el=document.getElementById("csSetup");if(!el||!el.value)return;S.cs=el.value;S.pidx=0;S.stat="normal";S.eidx=0;S.dlog={};lsSave(K.CS,S.cs);lsSave(K.PIDX,0);lsSave(K.STAT,"normal");lsSave(K.DLOG,{});render();}
+function initCycle(){var el=document.getElementById("csSetup");if(!el||!el.value)return;S.cs=el.value;S.stat="normal";S.eidx=0;S.dlog={};lsSave(K.CS,S.cs);lsSave(K.STAT,"normal");lsSave(K.DLOG,{});render();}
 function updateCS(){var el=document.getElementById("csIn");if(!el||!el.value)return;S.cs=el.value;lsSave(K.CS,S.cs);render();}
-function newCycleToday(){if(!confirm("Log today as Day 1 of your new period? Cycle resets."))return;S.hist.push({cs:S.cs,log:S.dlog,sk:S.sk});lsSave(K.HI,S.hist);S.dlog={};S.pidx=0;S.stat="normal";S.eidx=0;lsSave(K.DLOG,{});lsSave(K.PIDX,0);lsSave(K.STAT,"normal");S.cs=toStr(today());lsSave(K.CS,S.cs);render();}
-function newCyclePrompt(){if(!confirm("Start a new cycle? Current data saved to history."))return;S.hist.push({cs:S.cs,log:S.dlog,sk:S.sk});lsSave(K.HI,S.hist);S.dlog={};S.pidx=0;S.stat="normal";S.eidx=0;lsSave(K.DLOG,{});lsSave(K.PIDX,0);lsSave(K.STAT,"normal");var el=document.getElementById("csIn");S.cs=el?el.value:toStr(today());lsSave(K.CS,S.cs);render();}
+function newCycleToday(){if(!confirm("Log today as Day 1 of your new period? Cycle resets."))return;S.hist.push({cs:S.cs,log:S.dlog,sk:S.sk});lsSave(K.HI,S.hist);S.dlog={};S.stat="normal";S.eidx=0;lsSave(K.DLOG,{});lsSave(K.STAT,"normal");S.cs=toStr(today());lsSave(K.CS,S.cs);render();}
+function newCyclePrompt(){if(!confirm("Start a new cycle? Current data saved to history."))return;S.hist.push({cs:S.cs,log:S.dlog,sk:S.sk});lsSave(K.HI,S.hist);S.dlog={};S.stat="normal";S.eidx=0;lsSave(K.DLOG,{});lsSave(K.STAT,"normal");var el=document.getElementById("csIn");S.cs=el?el.value:toStr(today());lsSave(K.CS,S.cs);render();}
+
+// Manual calendar day editor
+function openDayEditor(ds){var dt=parseDate(ds);if(dt>today())return;S.editDate=ds;render();}
+function closeDayEditor(){S.editDate=null;render();}
+function setDayLog(ds,status){
+  if(status){S.dlog[ds]=status;}else{delete S.dlog[ds];}
+  lsSave(K.DLOG,S.dlog);
+  S.editDate=null;
+  calcStreak();
+  render();
+}
 
 render();
 </script>
