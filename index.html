@@ -199,7 +199,7 @@ var EASE5 = [
   {t:"easedone", label:"Ease Back - Day 5 of 5", note:"Back to your normal plan. Amazing comeback!"}
 ];
 
-var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype"};
+var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype",OVR:"wt7_ovr"};
 function lsGet(k,fb){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch(e){return fb;}}
 function lsSave(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 
@@ -229,6 +229,7 @@ var S = {
   eidx:  lsGet(K.EIDX, 0),
   etype: lsGet(K.ETYPE, 3),
   wtype: lsGet(K.WTYPE, "normal"), // "normal" or "shoot"
+  ovr:   lsGet(K.OVR, {}), // per-date workout-type overrides, keyed by date string
   tab:   "today",
   pendMs:null,
   editDate:null
@@ -242,7 +243,21 @@ function cycleDay(date){
 }
 
 // Get the fixed step-type for a given date, based on day-of-week and current week type
+// Selectable workout types for manual day swaps
+var SWAP_TYPES = [
+  {t:"cardio", label:"🚶 Cardio only"},
+  {t:"cardio_arms10", label:"🚶💪 Cardio+Arms10"},
+  {t:"cardio_arms20", label:"🚶💪 Cardio+Arms20"},
+  {t:"arms20_abs10", label:"💪🔥 Arms+Abs"},
+  {t:"optional15", label:"✨ Optional 15-min"},
+  {t:"rest", label:"🌿 Rest"}
+];
+function swapLabel(t){for(var i=0;i<SWAP_TYPES.length;i++){if(SWAP_TYPES[i].t===t)return SWAP_TYPES[i].label;}return t;}
+
+// Get the step-type for a given date: a manual override wins, otherwise fall back to the fixed weekday plan
 function getStepType(date, wtype){
+  var ds=toStr(date);
+  if(S.ovr && S.ovr[ds]) return S.ovr[ds];
   var dow=date.getDay();
   var plan = wtype==="shoot" ? SHOOT_PLAN : NORMAL_PLAN;
   return plan[dow];
@@ -280,6 +295,27 @@ function countBreakDays(){
   var count=0,ch=new Date(today()-86400000);
   while(true){var s=toStr(ch);var v=S.dlog[s];if(v==="sick"||v==="vacation"||v==="unplanned"){count++;ch=new Date(ch-86400000);}else break;}
   return count;
+}
+
+// Builds the "swap this day's workout" picker, reused on Today and in the calendar day editor
+function buildSwapSection(ds){
+  var dt=parseDate(ds);
+  var dow=dt.getDay();
+  var plan = S.wtype==="shoot" ? SHOOT_PLAN : NORMAL_PLAN;
+  var scheduled = plan[dow];
+  var ovr = S.ovr[ds];
+  var out="<div class='card'><div class='lbl'>🔄 Swap this day's workout</div>";
+  out+="<div style='font-size:.78rem;color:#777;margin-bottom:10px'>Scheduled: <strong>"+swapLabel(scheduled)+"</strong>"+(ovr?" &rarr; Swapped to: <strong>"+swapLabel(ovr)+"</strong>":"")+"</div>";
+  out+="<div class='mrow'>";
+  for(var i=0;i<SWAP_TYPES.length;i++){
+    var st=SWAP_TYPES[i];
+    var active = ovr ? (ovr===st.t) : (scheduled===st.t);
+    out+="<button class='mbtn"+(active?" on":"")+"' style='min-width:44%' onclick='setDayOverride(\""+ds+"\",\""+st.t+"\")'>"+st.label+"</button>";
+  }
+  out+="</div>";
+  if(ovr) out+="<button class='btn bgh' style='margin-top:8px' onclick='clearDayOverride(\""+ds+"\")'>↩ Reset to scheduled ("+swapLabel(scheduled)+")</button>";
+  out+="</div>";
+  return out;
 }
 
 function render(){
@@ -367,6 +403,11 @@ function buildToday(){
   out+="<button class='wtype-btn"+(S.wtype==="normal"?" on":"")+"' onclick='setWeekType(\"normal\")'><span class='wt-icon'>💪</span>Normal Week<br><span style='font-size:.68rem;opacity:.7'>5 workout days</span></button>";
   out+="<button class='wtype-btn"+(S.wtype==="shoot"?" on":"")+"' onclick='setWeekType(\"shoot\")'><span class='wt-icon'>🎬</span>Shooting Week<br><span style='font-size:.68rem;opacity:.7'>3 workout days</span></button>";
   out+="</div></div>";
+
+  // SWAP TODAY'S WORKOUT (only when not sick/vacation/easing - those pause the fixed schedule entirely)
+  if(S.stat!=="sick"&&S.stat!=="vacation"&&S.stat!=="easing"){
+    out+=buildSwapSection(ts);
+  }
 
   // STATUS BANNERS
   if(todayLog==="done") out+="<div class='infob' style='background:#eafaf1;border:1px solid #a9dfbf;color:#1e8449'>✅ Done today - amazing work Mansi!</div>";
@@ -531,7 +572,7 @@ function buildCalendar(){
   var out="";
 
   out+="<div class='card'><div class='lbl'>Cycle Calendar</div>";
-  out+="<div style='font-size:.72rem;color:var(--muted);margin-bottom:8px'>Tap any past or today's date to mark or fix its log.</div>";
+  out+="<div style='font-size:.72rem;color:var(--muted);margin-bottom:8px'>Tap any date to fix its log or swap its workout - past or upcoming.</div>";
   out+="<div class='cal-hr'>";
   for(var di=0;di<DOW.length;di++) out+="<div style='text-align:center;font-size:.6rem;font-weight:700;color:var(--muted);text-transform:uppercase'>"+DOW[di]+"</div>";
   out+="</div><div class='cal-g'>";
@@ -555,8 +596,8 @@ function buildCalendar(){
     else if(logV==="vacation") cls+=" vk";
     else if(logV==="unplanned") cls+=" rs";
     if(isT) cls+=" cur";
-    var clickAttr = isPastOrToday ? " onclick='openDayEditor(\""+ds+"\")'" : "";
-    out+="<div class='"+cls+"'"+clickAttr+" style='background:"+pc+";"+( isT?"outline:3px solid white;outline-offset:-3px;font-weight:800;":"")+(isPastOrToday?"":"opacity:.55;cursor:default;")+"'>";
+    var clickAttr = " onclick='openDayEditor(\""+ds+"\")'";
+    out+="<div class='"+cls+"'"+clickAttr+" style='background:"+pc+";"+( isT?"outline:3px solid white;outline-offset:-3px;font-weight:800;":"")+(isPastOrToday?"":"opacity:.7;")+"'>";
     out+="<div class='ccd'>"+dt.getDate()+"</div><div class='ccc'>"+stepIcon+"</div></div>";
   }
   out+="</div></div>";
@@ -588,17 +629,23 @@ function buildDayEditor(ds){
   var dt=parseDate(ds);
   var dLabel=DOW[dt.getDay()]+", "+dt.getDate()+" "+MONS[dt.getMonth()];
   var cur=S.dlog[ds];
+  var isFuture = dt>today();
   var pop=document.createElement("div");pop.className="mpop";
   var inn="<div class='mpopinn'>";
   inn+="<h2 style='font-size:1.3rem'>"+dLabel+"</h2>";
-  inn+="<p>"+(cur?"Currently logged as: <strong>"+cur+"</strong>":"No log yet for this day.")+"</p>";
-  inn+="<button class='editor-btn' style='background:#2ecc71;color:#fff' onclick='setDayLog(\""+ds+"\",\"done\")'>✓ Mark Done</button>";
-  inn+="<button class='editor-btn' style='background:#f39c12;color:#fff' onclick='setDayLog(\""+ds+"\",\"partial\")'>◑ Mark Partial</button>";
-  inn+="<button class='editor-btn' style='background:#f0f0f0;color:#555' onclick='setDayLog(\""+ds+"\",\"rest\")'>🌿 Mark Rest</button>";
-  inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"unplanned\")'>🛌 Unplanned Rest</button>";
-  inn+="<button class='editor-btn' style='background:#fdecea;color:#922b21' onclick='setDayLog(\""+ds+"\",\"sick\")'>🤒 Sick</button>";
-  inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"vacation\")'>🏖️ Vacation</button>";
-  if(cur) inn+="<button class='editor-btn' style='background:#fff;border:2px solid #e74c3c;color:#e74c3c' onclick='setDayLog(\""+ds+"\",null)'>✕ Clear Log</button>";
+  inn+=buildSwapSection(ds);
+  if(!isFuture){
+    inn+="<p>"+(cur?"Currently logged as: <strong>"+cur+"</strong>":"No log yet for this day.")+"</p>";
+    inn+="<button class='editor-btn' style='background:#2ecc71;color:#fff' onclick='setDayLog(\""+ds+"\",\"done\")'>✓ Mark Done</button>";
+    inn+="<button class='editor-btn' style='background:#f39c12;color:#fff' onclick='setDayLog(\""+ds+"\",\"partial\")'>◑ Mark Partial</button>";
+    inn+="<button class='editor-btn' style='background:#f0f0f0;color:#555' onclick='setDayLog(\""+ds+"\",\"rest\")'>🌿 Mark Rest</button>";
+    inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"unplanned\")'>🛌 Unplanned Rest</button>";
+    inn+="<button class='editor-btn' style='background:#fdecea;color:#922b21' onclick='setDayLog(\""+ds+"\",\"sick\")'>🤒 Sick</button>";
+    inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"vacation\")'>🏖️ Vacation</button>";
+    if(cur) inn+="<button class='editor-btn' style='background:#fff;border:2px solid #e74c3c;color:#e74c3c' onclick='setDayLog(\""+ds+"\",null)'>✕ Clear Log</button>";
+  } else {
+    inn+="<p style='font-size:.76rem'>This date is upcoming, so only the workout swap above applies - the done/partial/rest log unlocks once the day arrives.</p>";
+  }
   inn+="<button class='editor-btn' style='background:transparent;color:#999' onclick='closeDayEditor()'>Cancel</button>";
   inn+="</div>";
   pop.innerHTML=inn;
@@ -768,8 +815,11 @@ function newCycleToday(){if(!confirm("Log today as Day 1 of your new period? Cyc
 function newCyclePrompt(){if(!confirm("Start a new cycle? Current data saved to history."))return;S.hist.push({cs:S.cs,log:S.dlog,sk:S.sk});lsSave(K.HI,S.hist);S.dlog={};S.stat="normal";S.eidx=0;lsSave(K.DLOG,{});lsSave(K.STAT,"normal");var el=document.getElementById("csIn");S.cs=el?el.value:toStr(today());lsSave(K.CS,S.cs);render();}
 
 // Manual calendar day editor
-function openDayEditor(ds){var dt=parseDate(ds);if(dt>today())return;S.editDate=ds;render();}
+function openDayEditor(ds){S.editDate=ds;render();}
 function closeDayEditor(){S.editDate=null;render();}
+function setDayOverride(ds,type){S.ovr[ds]=type;lsSave(K.OVR,S.ovr);render();}
+function clearDayOverride(ds){delete S.ovr[ds];lsSave(K.OVR,S.ovr);render();}
+
 function setDayLog(ds,status){
   if(status){S.dlog[ds]=status;}else{delete S.dlog[ds];}
   lsSave(K.DLOG,S.dlog);
