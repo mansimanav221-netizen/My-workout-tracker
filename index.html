@@ -57,6 +57,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--text);min
 .cc.rs::after{content:"z";position:absolute;top:1px;right:2px;font-size:8px;font-weight:900}
 .cc.sk::after{content:"🤒";position:absolute;top:0;right:0;font-size:8px}
 .cc.vk::after{content:"🏖";position:absolute;top:0;right:0;font-size:8px}
+.cc.kch::after{content:"🍳";position:absolute;top:1px;right:2px;font-size:8px;font-weight:900}
 .cc.cur{outline:3px solid #fff;outline-offset:-3px;font-weight:800}
 .cc.emp{border-color:transparent;cursor:default;background:transparent}
 .ccd{font-size:.72rem;font-weight:700}
@@ -199,7 +200,7 @@ var EASE5 = [
   {t:"easedone", label:"Ease Back - Day 5 of 5", note:"Back to your normal plan. Amazing comeback!"}
 ];
 
-var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype",OVR:"wt7_ovr",KIT:"wt7_kitchen"};
+var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype",OVR:"wt7_ovr",KIT:"wt7_kitchen",NUT:"wt7_nut"};
 
 // Estimated calories burned per workout type (based on ~68kg bodyweight, moderate effort)
 var WORKOUT_CALS = {cardio:160, cardio_arms10:195, cardio_arms20:230, arms20_abs10:115, optional15:80, rest:0};
@@ -236,6 +237,7 @@ var S = {
   wtype: lsGet(K.WTYPE, "normal"), // "normal" or "shoot"
   ovr:   lsGet(K.OVR, {}), // per-date workout-type overrides, keyed by date string
   kitchen: lsGet(K.KIT, {}), // per-date kitchen/cooking activity minutes, keyed by date string
+  nut: lsGet(K.NUT, {cal:1470, protein:80, carbs:200, fat:48, fiber:28}), // base daily deficit calorie target (ramp-up phase, months 1-3) + fixed macro targets - switch cal to ~1700 for the taper phase after
   tab:   "today",
   pendMs:null,
   editDate:null
@@ -286,13 +288,13 @@ function buildWk(stepType, phase){
 }
 
 function calcStreak(){
-  var keys=Object.keys(S.dlog).filter(function(k){var v=S.dlog[k];return v==="done"||v==="partial";});
+  var keys=Object.keys(S.dlog).filter(function(k){var v=S.dlog[k];return v==="done"||v==="partial"||v==="kitchen";});
   var sorted=keys.map(function(s){return parseDate(s);}).sort(function(a,b){return a-b;});
   if(!sorted.length){S.sk={c:0,l:0};return;}
   var l=1,c=1,i;
   for(i=1;i<sorted.length;i++){if(dayDiff(sorted[i-1],sorted[i])===1){c++;if(c>l)l=c;}else c=1;}
   var cur=0,ch=today();
-  while(true){var s=toStr(ch);if(S.dlog[s]==="done"||S.dlog[s]==="partial"){cur++;ch=new Date(ch-86400000);}else break;}
+  while(true){var s=toStr(ch);if(S.dlog[s]==="done"||S.dlog[s]==="partial"||S.dlog[s]==="kitchen"){cur++;ch=new Date(ch-86400000);}else break;}
   S.sk={c:cur,l:Math.max(l,cur)};lsSave(K.SK,S.sk);
   for(var mi=0;mi<MILESTONES.length;mi++){var m=MILESTONES[mi];if(S.sk.c>=m&&!S.seenMs.has(m)){S.pendMs=m;S.seenMs.add(m);lsSave(K.SM,[...S.seenMs]);}}
 }
@@ -303,19 +305,20 @@ function calcStreak(){
 // (rest / optional15) that was logged done just to keep the streak or via the optional session.
 function computeStreakBreakdown(){
   var workoutTypes=["cardio","cardio_arms10","cardio_arms20","arms20_abs10"];
-  var workoutDays=0, restDays=0, partialDays=0;
+  var workoutDays=0, restDays=0, partialDays=0, kitchenDays=0;
   var ch=today();
   for(var i=0;i<S.sk.c;i++){
     var ds=toStr(ch);
     var status=S.dlog[ds];
-    if(status!=="done"&&status!=="partial")break;
+    if(status!=="done"&&status!=="partial"&&status!=="kitchen")break;
+    if(status==="kitchen"){kitchenDays++;ch=new Date(ch-86400000);continue;}
     var st=getStepType(ch,S.wtype);
     if(workoutTypes.indexOf(st)>=0) workoutDays++;
     else restDays++;
     if(status==="partial") partialDays++;
     ch=new Date(ch-86400000);
   }
-  return{total:S.sk.c,workoutDays:workoutDays,restDays:restDays,partialDays:partialDays};
+  return{total:S.sk.c,workoutDays:workoutDays,restDays:restDays,partialDays:partialDays,kitchenDays:kitchenDays};
 }
 
 function countBreakDays(){
@@ -345,25 +348,35 @@ function buildSwapSection(ds){
   return out;
 }
 
-// Builds the "estimated calorie burn" card for a given date - workout + kitchen/cooking activity
+// Builds the "estimated calorie burn + eating target" card for a given date - workout + kitchen/cooking activity
+var STATUS_LABELS={done:"Completed",partial:"Partial credit",kitchen:"Workout skipped - kitchen day",rest:"Rest day",unplanned:"Unplanned rest",sick:"Sick rest",vacation:"Vacation"};
 function buildCalorieSection(ds, stepType){
   var logStatus=S.dlog[ds];
   var wCal=WORKOUT_CALS[stepType]||0;
-  var earned=0, statusLabel="Not logged yet";
-  if(logStatus==="done"){earned=wCal;statusLabel="Completed";}
-  else if(logStatus==="partial"){earned=Math.round(wCal*0.6);statusLabel="Partial credit";}
+  var earned=0, statusLabel=logStatus?(STATUS_LABELS[logStatus]||logStatus):"Not logged yet";
+  if(logStatus==="done"){earned=wCal;}
+  else if(logStatus==="partial"){earned=Math.round(wCal*0.6);}
   var kitMin=S.kitchen[ds]||0;
   var kitCal=Math.round(kitMin*KIT_CAL_PER_MIN);
   var total=earned+kitCal;
-  var out="<div class='card'><div class='lbl'>🔥 Estimated Calorie Burn</div>";
-  out+="<div class='srow'><span>"+swapLabel(stepType)+" ("+statusLabel+")</span><span>"+(logStatus?earned:"up to "+wCal)+" kcal</span></div>";
-  out+="<div class='srow'><span>Kitchen / cooking activity</span><span>"+kitCal+" kcal</span></div>";
-  out+="<div class='srow' style='font-weight:800'><span>Estimated total</span><span>"+total+" kcal</span></div>";
-  out+="<label style='font-size:.72rem;font-weight:700;text-transform:uppercase;color:var(--muted);display:block;margin:10px 0 2px'>Minutes in the kitchen / cooking today</label>";
+  // Burn used for today's eating target: confirmed burn if logged, otherwise the planned/scheduled amount as an estimate
+  var burnForTarget = logStatus ? total : (wCal+kitCal);
+  var eatTarget = S.nut.cal + burnForTarget;
+  var out="<div class='card'><div class='lbl'>🔥 Calorie Burn & Eating Target</div>";
+  var showEarned=(logStatus==="done"||logStatus==="partial");
+  out+="<div class='srow'><span>"+swapLabel(stepType)+" ("+statusLabel+")</span><span>"+(showEarned?earned:"up to "+wCal)+" kcal</span></div>";
+  out+="<div class='srow'><span>Kitchen / housework activity</span><span>"+kitCal+" kcal</span></div>";
+  out+="<div class='srow' style='font-weight:800'><span>Estimated total burned</span><span>"+total+" kcal</span></div>";
+  out+="<label style='font-size:.72rem;font-weight:700;text-transform:uppercase;color:var(--muted);display:block;margin:10px 0 2px'>Minutes on your feet today (cooking, dishes, cleaning, shoot prep)</label>";
   out+="<div style='display:flex;gap:8px'><input type='number' id='kitInput' min='0' value='"+(kitMin||"")+"' placeholder='e.g. 60' style='flex:1;margin-bottom:0'/>";
   out+="<button onclick='saveKitchen(\""+ds+"\")' style='padding:10px 16px;border:none;border-radius:10px;background:var(--p);color:#fff;font-family:DM Sans,sans-serif;font-weight:700;cursor:pointer;font-size:.85rem'>Save</button></div>";
-  out+="<div style='font-size:.68rem;color:var(--muted);margin-top:4px'>Estimated at ~"+KIT_CAL_PER_MIN+" kcal/min for light standing, walking, and cooking activity - a rough number, not a precise measurement.</div>";
-  out+="</div>";
+  out+="<div style='font-size:.68rem;color:var(--muted);margin:4px 0 12px'>Estimated at ~"+KIT_CAL_PER_MIN+" kcal/min for light standing, walking, and cooking activity - a rough number, not a precise measurement.</div>";
+  out+="<div style='background:"+(logStatus?"#eafaf1":"#f9f9f9")+";border-radius:10px;padding:12px 14px'>";
+  out+="<div style='font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:4px'>"+(logStatus?"Today's eating target":"Eating target if you do this as planned")+"</div>";
+  out+="<div style='font-family:DM Serif Display,serif;font-size:1.5rem;color:#1e8449'>"+eatTarget+" kcal</div>";
+  out+="<div style='font-size:.72rem;color:#666;margin-top:4px'>Base deficit "+S.nut.cal+" kcal + "+burnForTarget+" kcal burned today. Protein stays capped at "+S.nut.protein+"g - the extra room goes toward carbs/fat.</div>";
+  out+="<div style='font-size:.72rem;color:#888;margin-top:6px'>Targets: Protein ≤"+S.nut.protein+"g · Carbs ~"+S.nut.carbs+"g · Fat ~"+S.nut.fat+"g · Fiber ~"+S.nut.fiber+"g</div>";
+  out+="</div></div>";
   return out;
 }
 
@@ -449,7 +462,7 @@ function buildToday(){
   if(S.sk.c>0){
     var brk=computeStreakBreakdown();
     out+="<div class='card' style='padding:12px 16px'><div class='lbl' style='margin-bottom:6px'>Of your "+brk.total+"-day streak</div>";
-    out+="<div style='display:flex;gap:16px;font-size:.82rem'><span>💪 <strong>"+brk.workoutDays+"</strong> workout days</span><span>🌿 <strong>"+brk.restDays+"</strong> rest days</span></div></div>";
+    out+="<div style='display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem'><span>💪 <strong>"+brk.workoutDays+"</strong> workout</span><span>🍳 <strong>"+brk.kitchenDays+"</strong> kitchen-only</span><span>🌿 <strong>"+brk.restDays+"</strong> rest</span></div></div>";
   }
 
   // WEEK TYPE SWITCHER
@@ -472,6 +485,7 @@ function buildToday(){
   else if(todayLog==="sick") out+="<div class='infob' style='background:#fdecea;border:1px solid #f5b7b1;color:#922b21'>🤒 Sick rest logged. Rest up and come back when ready!</div>";
   else if(todayLog==="vacation") out+="<div class='infob' style='background:#eaf4fb;border:1px solid #aed6f1;color:#1a5276'>🏖️ Vacation logged. Enjoy! Plan waits for you.</div>";
   else if(todayLog==="rest") out+="<div class='infob' style='background:#f0f0f0;border:1px solid #ddd;color:#555'>🌿 Rest day logged.</div>";
+  else if(todayLog==="kitchen") out+="<div class='infob' style='background:#fff3cd;border:1px solid #ffc107;color:#7c5a00'>🍳 Kitchen day logged - counts toward your streak!</div>";
 
   // PERIOD BUTTON
   out+="<button class='btn bred' onclick='newCycleToday()'>🩸 My period started today</button>";
@@ -651,6 +665,7 @@ function buildCalendar(){
     else if(logV==="sick") cls+=" sk";
     else if(logV==="vacation") cls+=" vk";
     else if(logV==="unplanned") cls+=" rs";
+    else if(logV==="kitchen") cls+=" kch";
     if(isT) cls+=" cur";
     var clickAttr = " onclick='openDayEditor(\""+ds+"\")'";
     out+="<div class='"+cls+"'"+clickAttr+" style='background:"+pc+";"+( isT?"outline:3px solid white;outline-offset:-3px;font-weight:800;":"")+(isPastOrToday?"":"opacity:.7;")+"'>";
@@ -673,7 +688,7 @@ function buildCalendar(){
   }
   out+="</div>";
 
-  out+="<div class='card'><div class='lbl'>Legend</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:.75rem'><div>✓ = Completed</div><div>◑ = Partial</div><div>z = Rest logged</div><div>🤒 = Sick</div><div>🏖️ = Vacation</div><div></div></div></div>";
+  out+="<div class='card'><div class='lbl'>Legend</div><div style='display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:.75rem'><div>✓ = Completed</div><div>◑ = Partial</div><div>z = Rest logged</div><div>🍳 = Kitchen-only</div><div>🤒 = Sick</div><div>🏖️ = Vacation</div></div></div>";
   out+="<div class='card'><div class='lbl'>Phase Guide</div><div class='legrow'>";
   for(var poi=0;poi<PO.length;poi++) out+="<div class='legitem'><div class='dot' style='background:"+PHASES[PO[poi]].c+"'></div>"+PLL[PO[poi]]+"</div>";
   out+="</div></div>";
@@ -691,10 +706,12 @@ function buildDayEditor(ds){
   inn+="<h2 style='font-size:1.3rem'>"+dLabel+"</h2>";
   inn+=buildSwapSection(ds);
   if(!isFuture){
+    inn+=buildCalorieSection(ds, getStepType(dt,S.wtype));
     inn+="<p>"+(cur?"Currently logged as: <strong>"+cur+"</strong>":"No log yet for this day.")+"</p>";
     inn+="<button class='editor-btn' style='background:#2ecc71;color:#fff' onclick='setDayLog(\""+ds+"\",\"done\")'>✓ Mark Done</button>";
     inn+="<button class='editor-btn' style='background:#f39c12;color:#fff' onclick='setDayLog(\""+ds+"\",\"partial\")'>◑ Mark Partial</button>";
     inn+="<button class='editor-btn' style='background:#f0f0f0;color:#555' onclick='setDayLog(\""+ds+"\",\"rest\")'>🌿 Mark Rest</button>";
+    inn+="<button class='editor-btn' style='background:#fff3cd;color:#7c5a00' onclick='setDayLog(\""+ds+"\",\"kitchen\")'>🍳 Kitchen Only (no workout)</button>";
     inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"unplanned\")'>🛌 Unplanned Rest</button>";
     inn+="<button class='editor-btn' style='background:#fdecea;color:#922b21' onclick='setDayLog(\""+ds+"\",\"sick\")'>🤒 Sick</button>";
     inn+="<button class='editor-btn' style='background:#eaf4fb;color:#1a5276' onclick='setDayLog(\""+ds+"\",\"vacation\")'>🏖️ Vacation</button>";
@@ -789,6 +806,7 @@ function buildProgress(){
   if(S.sk.c>0){
     var pBrk=computeStreakBreakdown();
     out+="<div class='srow'><span>&nbsp;&nbsp;↳ Workout days in streak</span><span>💪 "+pBrk.workoutDays+"</span></div>";
+    out+="<div class='srow'><span>&nbsp;&nbsp;↳ Kitchen-only days in streak</span><span>🍳 "+pBrk.kitchenDays+"</span></div>";
     out+="<div class='srow'><span>&nbsp;&nbsp;↳ Rest days in streak</span><span>🌿 "+pBrk.restDays+"</span></div>";
     out+="<div class='srow'><span>&nbsp;&nbsp;↳ Partial-credit days</span><span>◑ "+pBrk.partialDays+"</span></div>";
   }
@@ -798,7 +816,7 @@ function buildProgress(){
   out+="<div class='srow'><span>Vacation days</span><span>"+vacD+"</span></div></div>";
   out+="<div class='card'><div class='lbl'>🔥 Estimated Calories Burned</div>";
   out+="<div class='srow'><span>From workouts</span><span>"+wCalTotal+" kcal</span></div>";
-  out+="<div class='srow'><span>From kitchen / cooking activity</span><span>"+kitCalTotal+" kcal</span></div>";
+  out+="<div class='srow'><span>From kitchen / housework activity</span><span>"+kitCalTotal+" kcal</span></div>";
   out+="<div class='srow' style='font-weight:800'><span>Total this cycle</span><span>"+(wCalTotal+kitCalTotal)+" kcal</span></div>";
   out+="<div style='font-size:.68rem;color:var(--muted);margin-top:4px'>Rough estimates, not precise measurements - useful for trend, not exact accounting.</div></div>";
   var moodVals=Object.values(S.mood);
@@ -833,6 +851,17 @@ function drawChart(){
 
 function buildSettings(){
   var out="";
+  out+="<div class='card'><div class='lbl'>🍽️ Daily Nutrition Targets</div>";
+  out+="<div style='font-size:.78rem;color:var(--muted);margin-bottom:10px'>Your base deficit calorie target (before today's activity burn is added) plus your fixed macro targets.</div>";
+  out+="<label style='font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted)'>Base deficit calories (kcal)</label>";
+  out+="<input type='number' id='nutCal' value='"+S.nut.cal+"'/>";
+  out+="<div class='mgrid'>";
+  out+="<div><label style='font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted)'>Protein cap (g)</label><input type='number' id='nutProtein' value='"+S.nut.protein+"'/></div>";
+  out+="<div><label style='font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted)'>Carbs (g)</label><input type='number' id='nutCarbs' value='"+S.nut.carbs+"'/></div>";
+  out+="<div><label style='font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted)'>Fat (g)</label><input type='number' id='nutFat' value='"+S.nut.fat+"'/></div>";
+  out+="<div><label style='font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted)'>Fiber (g)</label><input type='number' id='nutFiber' value='"+S.nut.fiber+"'/></div>";
+  out+="</div>";
+  out+="<button class='btn bg' onclick='saveNutTargets()'>Save Nutrition Targets</button></div>";
   out+="<div class='card'><div class='lbl'>🌸 Cycle Settings</div>";
   if(S.cs)out+="<div style='font-size:.8rem;color:#777;margin-bottom:10px'>Current cycle started: <strong>"+S.cs+"</strong></div>";
   out+="<input type='date' id='csIn' value='"+(S.cs||toStr(today()))+"'/>";
@@ -898,7 +927,31 @@ function newCyclePrompt(){if(!confirm("Start a new cycle? Current data saved to 
 // Manual calendar day editor
 function openDayEditor(ds){S.editDate=ds;render();}
 function closeDayEditor(){S.editDate=null;render();}
-function saveKitchen(ds){var el=document.getElementById("kitInput");if(!el)return;var v=parseInt(el.value);if(isNaN(v)||v<0)v=0;S.kitchen[ds]=v;lsSave(K.KIT,S.kitchen);render();}
+function saveNutTargets(){
+  var cal=parseInt(document.getElementById("nutCal").value);
+  var pro=parseInt(document.getElementById("nutProtein").value);
+  var carb=parseInt(document.getElementById("nutCarbs").value);
+  var fat=parseInt(document.getElementById("nutFat").value);
+  var fib=parseInt(document.getElementById("nutFiber").value);
+  if(!isNaN(cal))S.nut.cal=cal;
+  if(!isNaN(pro))S.nut.protein=pro;
+  if(!isNaN(carb))S.nut.carbs=carb;
+  if(!isNaN(fat))S.nut.fat=fat;
+  if(!isNaN(fib))S.nut.fiber=fib;
+  lsSave(K.NUT,S.nut);
+  render();
+}
+
+function saveKitchen(ds){
+  var el=document.getElementById("kitInput");if(!el)return;
+  var v=parseInt(el.value);if(isNaN(v)||v<0)v=0;
+  S.kitchen[ds]=v;lsSave(K.KIT,S.kitchen);
+  // No workout/rest/etc already logged for this day? Kitchen activity alone now counts as the day's log.
+  if(v>0&&!S.dlog[ds]){S.dlog[ds]="kitchen";lsSave(K.DLOG,S.dlog);}
+  else if(v===0&&S.dlog[ds]==="kitchen"){delete S.dlog[ds];lsSave(K.DLOG,S.dlog);}
+  calcStreak();
+  render();
+}
 
 function setDayOverride(ds,type){S.ovr[ds]=type;lsSave(K.OVR,S.ovr);render();}
 function clearDayOverride(ds){delete S.ovr[ds];lsSave(K.OVR,S.ovr);render();}
