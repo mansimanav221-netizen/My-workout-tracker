@@ -107,40 +107,40 @@ input:focus{outline:none;border-color:var(--p)}
 <script>
 // ═══════════════════════════════════════════════════
 // PLAN SEQUENCES
-// Both Normal and Shoot weeks are FIXED to days of the calendar week.
-// Normal week (5 workouts/week):
-//   Mon = cardio30 + arms10   Tue = cardio30 only
-//   Wed = arms20 + abs10      Thu = cardio30 only
-//   Fri = cardio30 + arms20   Sat/Sun = rest
-// Shoot week (3 workouts/week):
-//   Mon = optional 15-min flex session (skip is fine)
-//   Tue = cardio30 + arms10
-//   Wed = rest (shoot day) - optional 15-min cardio
-//   Thu = cardio30 only
-//   Fri = rest (shoot day) - optional 15-min cardio
-//   Sat = arms20 + abs10
-//   Sun = rest
+// Every day's plan is a list of workout keys (empty list = rest day).
+// Week types are FIXED to days of the calendar week:
+//   4-Day week: Mon cardio30+arms10, Wed legs20+abs10, Thu cardio30, Sat arms20+cardio15
+//   3-Day week: Mon cardio30+arms10, Thu legs20+abs10, Sat cardio30
+//   Shoot week: Tue cardio30+arms10, Thu cardio30, Sat arms20+abs10 (Wed/Fri shoot days = rest)
+// Any day can be changed with the workout picker (one workout, or a combo).
 // ═══════════════════════════════════════════════════
 
 // day-of-week keys: 0=Sun,1=Mon,2=Tue,3=Wed,4=Thu,5=Fri,6=Sat
-var NORMAL_PLAN = {
-  0:"rest",
-  1:"cardio_arms10",
-  2:"cardio",
-  3:"arms20_abs10",
-  4:"cardio",
-  5:"cardio_arms20",
-  6:"rest"
+var WEEK_PLANS = {
+  "4day":{0:[],1:["cardio30","arms10"],2:[],3:["legs20","abs10"],4:["cardio30"],5:[],6:["arms20","cardio15"]},
+  "3day":{0:[],1:["cardio30","arms10"],2:[],3:[],4:["legs20","abs10"],5:[],6:["cardio30"]},
+  "shoot":{0:[],1:[],2:["cardio30","arms10"],3:[],4:["cardio30"],5:[],6:["arms20","abs10"]}
 };
+// The old 5-day "normal" week - only used to read days logged BEFORE the switch to 3/4-day weeks
+var LEGACY_PLANS = {
+  "normal":{0:[],1:["cardio30","arms10"],2:["cardio30"],3:["arms20","abs10"],4:["cardio30"],5:["cardio30","arms20"],6:[]},
+  "shoot":WEEK_PLANS["shoot"]
+};
+var WEEK_TYPES = [
+  {id:"4day",name:"4-Day Week",icon:"💪",sub:"4 workouts"},
+  {id:"3day",name:"3-Day Week",icon:"🌿",sub:"3 workouts"},
+  {id:"shoot",name:"Shooting Week",icon:"🎬",sub:"3 workouts"}
+];
+// Old override names saved by earlier versions map to these lists
+var PRESETS = {cardio:["cardio30"],cardio_arms10:["cardio30","arms10"],cardio_arms20:["cardio30","arms20"],arms20_abs10:["arms20","abs10"],optional15:[],rest:[]};
 
-var SHOOT_PLAN = {
-  0:"rest",
-  1:"optional15",
-  2:"cardio_arms10",
-  3:"rest",
-  4:"cardio",
-  5:"rest",
-  6:"arms20_abs10"
+// Best combos per cycle phase (suggestions - energy on the day is the real guide)
+var PHASE_COMBOS = {
+  menstrual:[{k:["cardio15"],why:"Light movement while energy is low"},{k:["cardio30"],why:"Easy walk if you feel okay"},{k:[],why:"Rest is a valid choice"}],
+  follicular:[{k:["legs20","abs10"],why:"Energy is rising - great for lower-body strength"},{k:["cardio30","arms10"],why:"Cardio plus a quick upper-body round"},{k:["arms20","cardio15"],why:"Longer arms session, short cardio finish"}],
+  ovulation:[{k:["legs20","cardio30"],why:"Peak energy - your hardest day"},{k:["arms20","abs10"],why:"Strong upper body + core"},{k:["cardio30","arms10"],why:"Push the pace on the walk"}],
+  lutealEarly:[{k:["cardio30","arms10"],why:"Steady and moderate"},{k:["legs20","abs10"],why:"Still fine for strength - go controlled"},{k:["cardio30","abs10"],why:"Steady cardio + core"}],
+  lutealLate:[{k:["cardio30"],why:"Walking holds up when energy dips"},{k:["cardio15","abs10"],why:"Short and manageable"},{k:["arms10","abs10"],why:"Light strength, low impact"}]
 };
 
 var SHOOT_NOTES = {
@@ -163,14 +163,13 @@ var MONS = ["January","February","March","April","May","June","July","August","S
 var MFIELDS = ["weight","waist","hips","arms","thighs","calves","ankles","wrists","lowerBelly","upperBelly","neck","chest"];
 var MLABELS = {weight:"Weight (kg)",waist:"Waist (cm)",hips:"Hips (cm)",arms:"Arms (cm)",thighs:"Thighs (cm)",calves:"Calves (cm)",ankles:"Ankles (cm)",wrists:"Wrists (cm)",lowerBelly:"Lower Belly (cm)",upperBelly:"Upper Belly (cm)",neck:"Neck (cm)",chest:"Chest (cm)"};
 
-// NOTE: workout15 link is still a placeholder (l:"#") - send that one whenever you're ready.
 var VIDS = {
   cardio30:{i:"🚶",n:"30 Min Boosted Fitness Walk",d:"Walk at Home - Leslie Sansone",l:"https://youtu.be/cvEJ5WFk2KE"},
   arms20:{i:"💪",n:"20-Min Standing Arm Workout",d:"fitbymik - No pushups",l:"https://youtu.be/M5LcX_dpL34"},
   arms10:{i:"💪",n:"10-Min Arms Workout",d:"Tap play to see the title",l:"https://youtu.be/onLTHQ1KE50"},
   abs10:{i:"🔥",n:"10-Min Abs Workout",d:"Tap play to see the title",l:"https://youtu.be/KVt_uBX-XQw"},
   cardio15:{i:"🚶",n:"15-Min Cardio Workout",d:"Tap play to see the title",l:"https://youtu.be/u08lo0bESJc"},
-  workout15:{i:"✨",n:"15-Min Flex Workout",d:"Link to be added",l:"#"}
+  legs20:{i:"🦵",n:"20-Min Legs Workout",d:"Tap play to see the title",l:"https://youtu.be/zZ8tWnE8kzQ"}
 };
 
 var WARMUP = ["Shoulder rolls - 10 forward, 10 back","Neck rolls - slow, 5 each direction","Ankle circles - 10 each foot","Arm circles - 10 small, 10 large each arm","March in place - 1 minute, knees low"];
@@ -200,10 +199,10 @@ var EASE5 = [
   {t:"easedone", label:"Ease Back - Day 5 of 5", note:"Back to your normal plan. Amazing comeback!"}
 ];
 
-var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype",OVR:"wt7_ovr",KIT:"wt7_kitchen",NUT:"wt7_nut"};
+var K = {CS:"wt7_cs",DLOG:"wt7_dlog",SK:"wt7_sk",MD:"wt7_md",EN:"wt7_en",MS:"wt7_ms",IT:"wt7_it",MG:"wt7_mg",HI:"wt7_hi",SM:"wt7_sm",STAT:"wt7_stat",EIDX:"wt7_eidx",ETYPE:"wt7_etype",WTYPE:"wt7_wtype",OVR:"wt7_ovr",KIT:"wt7_kitchen",NUT:"wt7_nut",PLOG:"wt7_plog",PFROM:"wt7_pfrom",LWT:"wt7_lwt"};
 
 // Estimated calories burned per workout type (based on ~68kg bodyweight, moderate effort)
-var WORKOUT_CALS = {cardio:160, cardio_arms10:195, cardio_arms20:230, arms20_abs10:115, optional15:80, rest:0};
+var VIDEO_CALS = {cardio30:160, cardio15:80, arms20:70, arms10:35, abs10:45, legs20:100};
 // Estimated kcal/min for light standing + walking kitchen/cooking activity (~2.3 kcal/min at ~68kg)
 var KIT_CAL_PER_MIN = 2.3;
 function lsGet(k,fb){try{var v=localStorage.getItem(k);return v!==null?JSON.parse(v):fb;}catch(e){return fb;}}
@@ -234,7 +233,10 @@ var S = {
   stat:  lsGet(K.STAT, "normal"),
   eidx:  lsGet(K.EIDX, 0),
   etype: lsGet(K.ETYPE, 3),
-  wtype: lsGet(K.WTYPE, "normal"), // "normal" or "shoot"
+  wtype: lsGet(K.WTYPE, "4day"), // "4day", "3day" or "shoot" (old "normal" is converted below)
+  plog:  lsGet(K.PLOG, {}), // snapshot of the workouts done on each completed day, keyed by date
+  planFrom: lsGet(K.PFROM, null), // first day the 3/4-day plans apply (earlier days keep the old 5-day plan)
+  legacyWtype: lsGet(K.LWT, "normal"),
   ovr:   lsGet(K.OVR, {}), // per-date workout-type overrides, keyed by date string
   kitchen: lsGet(K.KIT, {}), // per-date kitchen/cooking activity minutes, keyed by date string
   nut: lsGet(K.NUT, {cal:1470, protein:80, carbs:200, fat:48, fiber:28}), // base daily deficit calorie target (ramp-up phase, months 1-3) + fixed macro targets - switch cal to ~1700 for the taper phase after
@@ -243,6 +245,16 @@ var S = {
   editDate:null
 };
 
+// One-time switch to the 3/4-day plans: days before today keep the old plan so past streak stats stay accurate
+(function(){
+  if(S.planFrom===null){
+    S.legacyWtype=(S.wtype==="shoot")?"shoot":"normal";
+    S.planFrom=toStr(today());
+    lsSave(K.PFROM,S.planFrom);lsSave(K.LWT,S.legacyWtype);
+  }
+  if(S.wtype==="normal"){S.wtype="4day";lsSave(K.WTYPE,"4day");}
+})();
+
 function cycleDay(date){
   if(!S.cs)return null;
   var d=dayDiff(parseDate(S.cs),date)+1;
@@ -250,41 +262,66 @@ function cycleDay(date){
   return((d-1)%30)+1;
 }
 
-// Get the fixed step-type for a given date, based on day-of-week and current week type
-// Selectable workout types for manual day swaps
-var SWAP_TYPES = [
-  {t:"cardio", label:"🚶 Cardio only"},
-  {t:"cardio_arms10", label:"🚶💪 Cardio+Arms10"},
-  {t:"cardio_arms20", label:"🚶💪 Cardio+Arms20"},
-  {t:"arms20_abs10", label:"💪🔥 Arms+Abs"},
-  {t:"optional15", label:"✨ Optional 15-min"},
-  {t:"rest", label:"🌿 Rest"}
-];
-function swapLabel(t){for(var i=0;i<SWAP_TYPES.length;i++){if(SWAP_TYPES[i].t===t)return SWAP_TYPES[i].label;}return t;}
-
-// Get the step-type for a given date: a manual override wins, otherwise fall back to the fixed weekday plan
-function getStepType(date, wtype){
+// ----- Workout plan helpers -----
+var VID_ORDER=["cardio30","cardio15","arms20","arms10","legs20","abs10"];
+var VID_SHORT={cardio30:"🚶 Cardio 30",cardio15:"🚶 Cardio 15",arms20:"💪 Arms 20",arms10:"💪 Arms 10",legs20:"🦵 Legs 20",abs10:"🔥 Abs 10"};
+function normPlan(v){if(Array.isArray(v))return v.slice();if(typeof v==="string")return(PRESETS[v]||[]).slice();return[];}
+function planLabel(plan){if(!plan||!plan.length)return"🌿 Rest";return plan.map(function(k){return VID_SHORT[k]||k;}).join(" + ");}
+function planIcon(plan){if(!plan||!plan.length)return"🌿";var seen=[];for(var i=0;i<plan.length;i++){var ic=VIDS[plan[i]]?VIDS[plan[i]].i:"";if(ic&&seen.indexOf(ic)<0)seen.push(ic);}return seen.join("");}
+function planCals(plan){var t=0;for(var i=0;i<plan.length;i++)t+=VIDEO_CALS[plan[i]]||0;return t;}
+// The plan the week type gives a date (ignores manual changes). Days before the switch use the old plan.
+function getScheduledPlan(date, wtype){
   var ds=toStr(date);
-  if(S.ovr && S.ovr[ds]) return S.ovr[ds];
-  var dow=date.getDay();
-  var plan = wtype==="shoot" ? SHOOT_PLAN : NORMAL_PLAN;
-  return plan[dow];
+  if(S.planFrom&&ds<S.planFrom){var lp=LEGACY_PLANS[S.legacyWtype]||LEGACY_PLANS.normal;return lp[date.getDay()].slice();}
+  var wp=WEEK_PLANS[wtype]||WEEK_PLANS["4day"];
+  return wp[date.getDay()].slice();
+}
+// The plan for a date: a manual choice wins, otherwise the week type's plan
+function getDayPlan(date, wtype){
+  var ds=toStr(date);
+  if(S.ovr&&S.ovr[ds]!==undefined)return normPlan(S.ovr[ds]);
+  return getScheduledPlan(date,wtype);
+}
+// What was actually done on a logged day (snapshot), falling back to the plan
+function getLoggedPlan(ds){
+  if(S.plog&&Array.isArray(S.plog[ds]))return S.plog[ds].slice();
+  return getDayPlan(parseDate(ds),S.wtype);
+}
+function recordPlan(ds,status){
+  if(status==="done"||status==="partial"){S.plog[ds]=getDayPlan(parseDate(ds),S.wtype);}
+  else{delete S.plog[ds];}
+  lsSave(K.PLOG,S.plog);
+}
+var EASE_PLANS={easewalk:["cardio30"],easearms1:["arms10"],easearms:["cardio30","arms10"]};
+function recordEasePlan(ts){
+  var ea=S.etype<=3?EASE3:EASE5;var st=ea[S.eidx];
+  if(st&&EASE_PLANS[st.t]){S.plog[ts]=EASE_PLANS[st.t].slice();lsSave(K.PLOG,S.plog);}
 }
 
 // GET TODAY'S / A GIVEN DAY'S WORKOUT CONTENT
 function buildWk(stepType, phase){
   var heavy=["follicular","ovulation","lutealEarly"].indexOf(phase)>=0;
   var kg=heavy?"2kg":"1kg";
-  if(stepType==="cardio") return{type:"workout",focus:"Cardio Day 🚶",vids:[{v:VIDS.cardio30,kg:null}],tip:phase==="ovulation"?"Peak energy day - push your pace the full 30 mins! This is your window.":"March with purpose, swing your arms, breathe steadily. 30 mins burns real fat."};
-  if(stepType==="cardio_arms10") return{type:"workout",focus:"Cardio + Arms Day 🚶💪",vids:[{v:VIDS.cardio30,kg:null},{v:VIDS.arms10,kg:kg}],tip:"Finish the full 30-min walk, then go straight into the 10-min arms while you're warm."};
-  if(stepType==="arms20_abs10") return{type:"workout",focus:"Arms + Abs Day 💪🔥",vids:[{v:VIDS.arms20,kg:kg},{v:VIDS.abs10,kg:null}],tip:"Slow your arm reps - 3 counts down, 1 up. Keep your core braced through the abs set."};
-  if(stepType==="cardio_arms20") return{type:"workout",focus:"Cardio + Arms Day 🚶💪",vids:[{v:VIDS.cardio30,kg:null},{v:VIDS.arms20,kg:kg}],tip:"End-of-week push - full cardio, then the full 20-min arms session."};
-  if(stepType==="optional15") return{type:"optional",focus:"Optional 15-Min Session",vids:[{v:VIDS.workout15,kg:null}],tip:"Totally optional today. Only do this if you genuinely have the time and energy - skipping is completely fine."};
   if(stepType==="easewalk") return{type:"ease",vids:[{v:VIDS.cardio30,kg:null}],tip:"Welcome back! Take it very easy. Just movement today."};
   if(stepType==="easearms1") return{type:"ease",vids:[{v:VIDS.arms10,kg:"1kg"}],tip:"Light arms with 1kg only. Slow controlled movements."};
   if(stepType==="easearms") return{type:"ease",vids:[{v:VIDS.cardio30,kg:null},{v:VIDS.arms10,kg:"1kg"}],tip:"Cardio walk then light arms. Almost fully back!"};
   if(stepType==="easedone") return{type:"easedone"};
   return{type:"rest",optVids:[{v:VIDS.cardio15,kg:null}],optTip:"Resting is completely fine - a light 15-min cardio is only there if you feel like moving."};
+}
+
+// Builds today's workout content from a plan (list of workout keys); empty list = rest day
+function buildWkPlan(plan, phase){
+  if(!plan.length) return{type:"rest",optVids:[{v:VIDS.cardio15,kg:null}],optTip:"Resting is completely fine - a light 15-min cardio is only there if you feel like moving."};
+  var heavy=["follicular","ovulation","lutealEarly"].indexOf(phase)>=0;
+  var kg=heavy?"2kg":"1kg";
+  var vids=[],tips=[],i;
+  for(i=0;i<plan.length;i++){var k=plan[i];vids.push({v:VIDS[k],kg:(k==="arms20"||k==="arms10")?kg:null});}
+  if(plan.indexOf("cardio30")>=0||plan.indexOf("cardio15")>=0) tips.push(phase==="ovulation"?"Peak energy - push your pace on the cardio, this is your window.":"March with purpose, swing your arms, breathe steadily.");
+  if(plan.indexOf("arms20")>=0||plan.indexOf("arms10")>=0) tips.push("Slow your arm reps - 3 counts down, 1 up.");
+  if(plan.indexOf("legs20")>=0) tips.push("Control the way down and keep your knees tracking over your toes.");
+  if(plan.indexOf("abs10")>=0) tips.push("Brace your core and keep your neck relaxed.");
+  if(plan.length>1) tips.push("Go straight from one video into the next while you are warm.");
+  return{type:"workout",focus:planLabel(plan),vids:vids,tip:tips.join(" ")};
 }
 
 function calcStreak(){
@@ -312,8 +349,8 @@ function computeStreakBreakdown(){
     var status=S.dlog[ds];
     if(status!=="done"&&status!=="partial"&&status!=="kitchen")break;
     if(status==="kitchen"){kitchenDays++;ch=new Date(ch-86400000);continue;}
-    var st=getStepType(ch,S.wtype);
-    if(workoutTypes.indexOf(st)>=0) workoutDays++;
+    var pl=getLoggedPlan(toStr(ch));
+    if(pl.length>0) workoutDays++;
     else restDays++;
     if(status==="partial") partialDays++;
     ch=new Date(ch-86400000);
@@ -327,32 +364,39 @@ function countBreakDays(){
   return count;
 }
 
-// Builds the "swap this day's workout" picker, reused on Today and in the calendar day editor
+// Builds the workout picker (one workout or a combo), reused on Today and in the calendar day editor
 function buildSwapSection(ds){
   var dt=parseDate(ds);
-  var dow=dt.getDay();
-  var plan = S.wtype==="shoot" ? SHOOT_PLAN : NORMAL_PLAN;
-  var scheduled = plan[dow];
-  var ovr = S.ovr[ds];
-  var out="<div class='card'><div class='lbl'>🔄 Swap this day's workout</div>";
-  out+="<div style='font-size:.78rem;color:#777;margin-bottom:10px'>Scheduled: <strong>"+swapLabel(scheduled)+"</strong>"+(ovr?" &rarr; Swapped to: <strong>"+swapLabel(ovr)+"</strong>":"")+"</div>";
+  var scheduled=getScheduledPlan(dt,S.wtype);
+  var hasOvr=S.ovr[ds]!==undefined;
+  var cur=hasOvr?normPlan(S.ovr[ds]):scheduled;
+  var ph=getPhase(cycleDay(dt)||1);
+  var out="<div class='card'><div class='lbl'>🔄 Choose this day's workout</div>";
+  out+="<div style='font-size:.78rem;color:#777;margin-bottom:6px'>Scheduled: <strong>"+planLabel(scheduled)+"</strong>"+(hasOvr?" &rarr; Now: <strong>"+planLabel(cur)+"</strong>":"")+"</div>";
+  out+="<div style='font-size:.72rem;color:var(--muted);margin-bottom:8px'>Tap one workout for a single session, or two to combine them.</div>";
   out+="<div class='mrow'>";
-  for(var i=0;i<SWAP_TYPES.length;i++){
-    var st=SWAP_TYPES[i];
-    var active = ovr ? (ovr===st.t) : (scheduled===st.t);
-    out+="<button class='mbtn"+(active?" on":"")+"' style='min-width:44%' onclick='setDayOverride(\""+ds+"\",\""+st.t+"\")'>"+st.label+"</button>";
+  for(var i=0;i<VID_ORDER.length;i++){
+    var k=VID_ORDER[i];
+    out+="<button class='mbtn"+(cur.indexOf(k)>=0?" on":"")+"' style='min-width:30%' onclick='toggleDayWorkout(\""+ds+"\",\""+k+"\")'>"+VID_SHORT[k]+"</button>";
   }
   out+="</div>";
-  if(ovr) out+="<button class='btn bgh' style='margin-top:8px' onclick='clearDayOverride(\""+ds+"\")'>↩ Reset to scheduled ("+swapLabel(scheduled)+")</button>";
+  out+="<button class='btn "+(cur.length===0?"bg":"bgh")+"' style='margin-top:8px' onclick='setDayPlanKeys(\""+ds+"\",\"\")'>🌿 Rest day</button>";
+  var sug=PHASE_COMBOS[ph]||[];
+  out+="<div style='font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:"+PHASES[ph].c+";margin:6px 0 6px'>Best for "+PHASES[ph].l+"</div>";
+  for(var si=0;si<sug.length;si++){
+    var sg=sug[si];
+    out+="<button class='btn bgh' style='justify-content:flex-start;text-align:left;font-weight:600;font-size:.8rem' onclick='setDayPlanKeys(\""+ds+"\",\""+sg.k.join(",")+"\")'><span>"+(sg.k.length?planLabel(sg.k):"🌿 Rest")+"<br><span style='font-size:.68rem;font-weight:500;color:#888'>"+sg.why+"</span></span></button>";
+  }
+  if(hasOvr) out+="<button class='btn bo' style='margin-top:4px' onclick='clearDayOverride(\""+ds+"\")'>↩ Reset to scheduled ("+planLabel(scheduled)+")</button>";
   out+="</div>";
   return out;
 }
 
 // Builds the "estimated calorie burn + eating target" card for a given date - workout + kitchen/cooking activity
 var STATUS_LABELS={done:"Completed",partial:"Partial credit",kitchen:"Workout skipped - kitchen day",rest:"Rest day",unplanned:"Unplanned rest",sick:"Sick rest",vacation:"Vacation"};
-function buildCalorieSection(ds, stepType){
+function buildCalorieSection(ds, plan){
   var logStatus=S.dlog[ds];
-  var wCal=WORKOUT_CALS[stepType]||0;
+  var wCal=planCals(plan);
   var earned=0, statusLabel=logStatus?(STATUS_LABELS[logStatus]||logStatus):"Not logged yet";
   if(logStatus==="done"){earned=wCal;}
   else if(logStatus==="partial"){earned=Math.round(wCal*0.6);}
@@ -364,7 +408,7 @@ function buildCalorieSection(ds, stepType){
   var eatTarget = S.nut.cal + burnForTarget;
   var out="<div class='card'><div class='lbl'>🔥 Calorie Burn & Eating Target</div>";
   var showEarned=(logStatus==="done"||logStatus==="partial");
-  out+="<div class='srow'><span>"+swapLabel(stepType)+" ("+statusLabel+")</span><span>"+(showEarned?earned:"up to "+wCal)+" kcal</span></div>";
+  out+="<div class='srow'><span>"+planLabel(plan)+" ("+statusLabel+")</span><span>"+(showEarned?earned:"up to "+wCal)+" kcal</span></div>";
   out+="<div class='srow'><span>Kitchen / housework activity</span><span>"+kitCal+" kcal</span></div>";
   out+="<div class='srow' style='font-weight:800'><span>Estimated total burned</span><span>"+total+" kcal</span></div>";
   out+="<label style='font-size:.72rem;font-weight:700;text-transform:uppercase;color:var(--muted);display:block;margin:10px 0 2px'>Minutes on your feet today (cooking, dishes, cleaning, shoot prep)</label>";
@@ -426,7 +470,7 @@ function buildToday(){
   var out="";
 
   // Determine workout
-  var stepType,stepNote,wk,easeArr;
+  var stepType,stepNote,wk,easeArr,plan=[];
   if(S.stat==="easing"){
     easeArr=S.etype<=3?EASE3:EASE5;
     var eStep=easeArr[S.eidx]||{t:"easedone"};
@@ -436,8 +480,8 @@ function buildToday(){
   } else if(S.stat==="sick"||S.stat==="vacation"){
     wk={type:S.stat};
   } else {
-    stepType=getStepType(t,S.wtype);
-    wk=buildWk(stepType,phase);
+    plan=getDayPlan(t,S.wtype);
+    wk=buildWkPlan(plan,phase);
     if(wk.type==="rest") wk.note = S.wtype==="shoot" ? (SHOOT_NOTES[t.getDay()]||"Rest day. Your plan waits for you.") : (t.getDay()===0?"Rest day. Recovery is where results happen. Come back strong tomorrow.":"Rest day. Well deserved. See you tomorrow!");
   }
 
@@ -467,15 +511,14 @@ function buildToday(){
 
   // WEEK TYPE SWITCHER
   out+="<div class='card'><div class='lbl'>This week is a...</div>";
-  out+="<div class='week-switcher'>";
-  out+="<button class='wtype-btn"+(S.wtype==="normal"?" on":"")+"' onclick='setWeekType(\"normal\")'><span class='wt-icon'>💪</span>Normal Week<br><span style='font-size:.68rem;opacity:.7'>5 workout days</span></button>";
-  out+="<button class='wtype-btn"+(S.wtype==="shoot"?" on":"")+"' onclick='setWeekType(\"shoot\")'><span class='wt-icon'>🎬</span>Shooting Week<br><span style='font-size:.68rem;opacity:.7'>3 workout days</span></button>";
+  out+="<div class='week-switcher' style='grid-template-columns:repeat(3,1fr)'>";
+  for(var wti=0;wti<WEEK_TYPES.length;wti++){var wt=WEEK_TYPES[wti];out+="<button class='wtype-btn"+(S.wtype===wt.id?" on":"")+"' style='padding:12px 4px;font-size:.74rem' onclick='setWeekType(\""+wt.id+"\")'><span class='wt-icon'>"+wt.icon+"</span>"+wt.name+"<br><span style='font-size:.64rem;opacity:.7'>"+wt.sub+"</span></button>";}
   out+="</div></div>";
 
   // SWAP TODAY'S WORKOUT + CALORIE ESTIMATE (only when not sick/vacation/easing - those pause the fixed schedule entirely)
   if(S.stat!=="sick"&&S.stat!=="vacation"&&S.stat!=="easing"){
     out+=buildSwapSection(ts);
-    out+=buildCalorieSection(ts, stepType);
+    out+=buildCalorieSection(ts, plan);
   }
 
   // STATUS BANNERS
@@ -655,8 +698,8 @@ function buildCalendar(){
     var isPastOrToday = dt<=t;
     var logV=S.dlog[ds];
 
-    var stT=getStepType(dt,S.wtype);
-    var stepIcon = (stT==="cardio")?"🚶" : (stT==="cardio_arms10"||stT==="cardio_arms20")?"🚶💪" : (stT==="arms20_abs10")?"💪🔥" : (stT==="optional15")?"✨" : "🌿";
+    var stPlan=getLoggedPlan(ds);
+    var stepIcon=planIcon(stPlan);
     var ph=getPhase(cycleDay(dt)||1),pc=PHASES[ph].c;
     var cls="cc hp";
     if(logV==="done") cls+=" dn";
@@ -677,10 +720,9 @@ function buildCalendar(){
   out+="<div class='card'><div class='lbl'>Coming Up</div>";
   for(var pi2=0;pi2<7;pi2++){
     var upDate=new Date(today().getTime()+pi2*86400000);
-    var upStep=getStepType(upDate,S.wtype);
-    var upIcon = (upStep==="cardio")?"🚶" : (upStep==="cardio_arms10"||upStep==="cardio_arms20")?"🚶💪" : (upStep==="arms20_abs10")?"💪🔥" : (upStep==="optional15")?"✨" : "🌿";
-    var upLabelMap={cardio:"Cardio",cardio_arms10:"Cardio + Arms",cardio_arms20:"Cardio + Arms",arms20_abs10:"Arms + Abs",optional15:"Optional 15-min",rest:"Rest (optional cardio)"};
-    var upLabel=upLabelMap[upStep]||"Rest";
+    var upPlan=getDayPlan(upDate,S.wtype);
+    var upIcon=planIcon(upPlan);
+    var upLabel=upPlan.length?planLabel(upPlan):"Rest (optional cardio)";
     var upColor=pi2===0?"color:var(--p);font-weight:700":"";
     var upTag=pi2===0?" <span style='font-size:.65rem;background:#eafaf1;color:#27ae60;padding:2px 6px;border-radius:99px;font-weight:700'>Next</span>":"";
     var upDateStr=DOW[upDate.getDay()]+", "+upDate.getDate()+" "+MONS[upDate.getMonth()].slice(0,3);
@@ -706,7 +748,7 @@ function buildDayEditor(ds){
   inn+="<h2 style='font-size:1.3rem'>"+dLabel+"</h2>";
   inn+=buildSwapSection(ds);
   if(!isFuture){
-    inn+=buildCalorieSection(ds, getStepType(dt,S.wtype));
+    inn+=buildCalorieSection(ds, getLoggedPlan(ds));
     inn+="<p>"+(cur?"Currently logged as: <strong>"+cur+"</strong>":"No log yet for this day.")+"</p>";
     inn+="<button class='editor-btn' style='background:#2ecc71;color:#fff' onclick='setDayLog(\""+ds+"\",\"done\")'>✓ Mark Done</button>";
     inn+="<button class='editor-btn' style='background:#f39c12;color:#fff' onclick='setDayLog(\""+ds+"\",\"partial\")'>◑ Mark Partial</button>";
@@ -782,8 +824,7 @@ function buildProgress(){
   for(var dci=0;dci<dlogKeys.length;dci++){
     var dds=dlogKeys[dci], dstat=S.dlog[dds];
     if(dstat!=="done"&&dstat!=="partial")continue;
-    var dStepType = getStepType(parseDate(dds), S.wtype);
-    var dwCal=WORKOUT_CALS[dStepType]||0;
+    var dwCal=planCals(getLoggedPlan(dds));
     wCalTotal += (dstat==="done") ? dwCal : Math.round(dwCal*0.6);
   }
   var kitKeys=Object.keys(S.kitchen);
@@ -867,24 +908,18 @@ function buildSettings(){
   out+="<input type='date' id='csIn' value='"+(S.cs||toStr(today()))+"'/>";
   out+="<button class='btn bg' onclick='updateCS()'>Update Cycle Start</button>";
   out+="<button class='btn bo' onclick='newCyclePrompt()'>🌸 Start New Cycle</button></div>";
-  out+="<div class='card'><div class='lbl'>📋 Normal Week Split (5 workouts/week)</div>";
-  out+="<div style='font-size:.78rem;color:#555;line-height:2;background:#f9f9f9;border-radius:10px;padding:10px 14px'>";
-  out+="<div>Monday - Cardio 30 min 🚶 + Arms 10 min 💪</div>";
-  out+="<div>Tuesday - Cardio 30 min 🚶</div>";
-  out+="<div>Wednesday - Arms 20 min 💪 + Abs 10 min 🔥</div>";
-  out+="<div>Thursday - Cardio 30 min 🚶</div>";
-  out+="<div>Friday - Cardio 30 min 🚶 + Arms 20 min 💪</div>";
-  out+="<div>Saturday - Rest 🌿 (optional 15-min cardio)</div><div>Sunday - Rest 🌿 (optional 15-min cardio)</div>";
-  out+="<div style='color:var(--muted);font-size:.74rem;margin-top:6px'>Days are fixed to the calendar week - the plan doesn't shift based on what you mark done.</div></div></div>";
-  out+="<div class='card'><div class='lbl'>🎬 Shooting Week Split (3 workouts/week)</div>";
-  out+="<div style='font-size:.78rem;color:#555;line-height:2;background:#f9f9f9;border-radius:10px;padding:10px 14px'>";
-  out+="<div>Monday - Optional 15-min flex session ✨ (skip is fine)</div>";
-  out+="<div>Tuesday - Cardio 30 min 🚶 + Arms 10 min 💪</div>";
-  out+="<div>Wednesday - Rest 🌿 (shoot day, optional 15-min cardio)</div>";
-  out+="<div>Thursday - Cardio 30 min 🚶</div>";
-  out+="<div>Friday - Rest 🌿 (shoot day, optional 15-min cardio)</div>";
-  out+="<div>Saturday - Arms 20 min 💪 + Abs 10 min 🔥</div>";
-  out+="<div>Sunday - Rest 🌿 (optional 15-min cardio)</div></div></div>";
+  for(var wsi=0;wsi<WEEK_TYPES.length;wsi++){
+    var wsT=WEEK_TYPES[wsi];
+    out+="<div class='card'><div class='lbl'>"+wsT.icon+" "+wsT.name+" ("+wsT.sub+")</div>";
+    out+="<div style='font-size:.78rem;color:#555;line-height:2;background:#f9f9f9;border-radius:10px;padding:10px 14px'>";
+    var dowOrder=[1,2,3,4,5,6,0];
+    for(var dwi=0;dwi<dowOrder.length;dwi++){
+      var dd=dowOrder[dwi], pp=WEEK_PLANS[wsT.id][dd];
+      out+="<div>"+DOW[dd]+" - "+(pp.length?planLabel(pp):"Rest 🌿 (optional 15-min cardio)")+"</div>";
+    }
+    out+="</div></div>";
+  }
+  out+="<div style='font-size:.74rem;color:var(--muted);padding:0 4px 12px'>Days are fixed to the calendar week. Change any single day from the Today tab or the calendar.</div>";
   out+="<div class='card'><div class='lbl'>📊 Cycle History</div>";
   if(!S.hist.length){out+="<div style='font-size:.82rem;color:var(--muted);text-align:center;padding:12px'>No previous cycles yet</div>";}
   else{
@@ -904,14 +939,14 @@ function renderSetup(app){
 
 function setTab(t){S.tab=t;render();window.scrollTo(0,0);}
 function setWeekType(t){S.wtype=t;lsSave(K.WTYPE,t);render();}
-function markDone(ts,status){S.dlog[ts]=status||"done";lsSave(K.DLOG,S.dlog);calcStreak();render();}
-function markPartial(ts){S.dlog[ts]="partial";lsSave(K.DLOG,S.dlog);calcStreak();render();}
+function markDone(ts,status){S.dlog[ts]=status||"done";lsSave(K.DLOG,S.dlog);recordPlan(ts,S.dlog[ts]);calcStreak();render();}
+function markPartial(ts){S.dlog[ts]="partial";lsSave(K.DLOG,S.dlog);recordPlan(ts,"partial");calcStreak();render();}
 function logUnplanned(ts){S.dlog[ts]="unplanned";lsSave(K.DLOG,S.dlog);render();}
 function logSick(ts){if(!confirm("Log today as sick? Plan pauses until you tap I am back."))return;S.dlog[ts]="sick";S.stat="sick";lsSave(K.DLOG,S.dlog);lsSave(K.STAT,S.stat);render();}
 function logVacation(ts){if(!confirm("Log today as vacation? Plan pauses until you tap I am back."))return;S.dlog[ts]="vacation";S.stat="vacation";lsSave(K.DLOG,S.dlog);lsSave(K.STAT,S.stat);render();}
 function logReturn(){var days=countBreakDays()+1;S.stat="easing";S.eidx=0;S.etype=days>=4?5:3;lsSave(K.STAT,S.stat);lsSave(K.EIDX,S.eidx);lsSave(K.ETYPE,S.etype);render();}
-function markEaseDone(ts){S.dlog[ts]="done";lsSave(K.DLOG,S.dlog);S.eidx++;lsSave(K.EIDX,S.eidx);var ea=S.etype<=3?EASE3:EASE5;if(S.eidx>=ea.length){S.stat="normal";lsSave(K.STAT,S.stat);}calcStreak();render();}
-function markEasePartial(ts){S.dlog[ts]="partial";lsSave(K.DLOG,S.dlog);S.eidx++;lsSave(K.EIDX,S.eidx);var ea=S.etype<=3?EASE3:EASE5;if(S.eidx>=ea.length){S.stat="normal";lsSave(K.STAT,S.stat);}calcStreak();render();}
+function markEaseDone(ts){recordEasePlan(ts);S.dlog[ts]="done";lsSave(K.DLOG,S.dlog);S.eidx++;lsSave(K.EIDX,S.eidx);var ea=S.etype<=3?EASE3:EASE5;if(S.eidx>=ea.length){S.stat="normal";lsSave(K.STAT,S.stat);}calcStreak();render();}
+function markEasePartial(ts){recordEasePlan(ts);S.dlog[ts]="partial";lsSave(K.DLOG,S.dlog);S.eidx++;lsSave(K.EIDX,S.eidx);var ea=S.etype<=3?EASE3:EASE5;if(S.eidx>=ea.length){S.stat="normal";lsSave(K.STAT,S.stat);}calcStreak();render();}
 function completeEase(){S.stat="normal";S.eidx=0;lsSave(K.STAT,S.stat);lsSave(K.EIDX,S.eidx);render();}
 function setMood(ts,m){S.mood[ts]=m;lsSave(K.MD,S.mood);render();}
 function setEnergy(ts,e){S.energy[ts]=e;lsSave(K.EN,S.energy);render();}
@@ -953,12 +988,24 @@ function saveKitchen(ds){
   render();
 }
 
-function setDayOverride(ds,type){S.ovr[ds]=type;lsSave(K.OVR,S.ovr);render();}
-function clearDayOverride(ds){delete S.ovr[ds];lsSave(K.OVR,S.ovr);render();}
+function syncLoggedPlan(ds){if(S.dlog[ds]==="done"||S.dlog[ds]==="partial")recordPlan(ds,S.dlog[ds]);}
+function setDayPlan(ds,arr){S.ovr[ds]=arr;lsSave(K.OVR,S.ovr);syncLoggedPlan(ds);render();}
+function setDayPlanKeys(ds,csv){setDayPlan(ds,csv?csv.split(","):[]);}
+function clearDayOverride(ds){delete S.ovr[ds];lsSave(K.OVR,S.ovr);syncLoggedPlan(ds);render();}
+function toggleDayWorkout(ds,key){
+  var dt=parseDate(ds);
+  var sched=getScheduledPlan(dt,S.wtype);
+  var cur=S.ovr[ds]!==undefined?normPlan(S.ovr[ds]):sched.slice();
+  var i=cur.indexOf(key);
+  if(i>=0)cur.splice(i,1);else cur.push(key);
+  if(cur.slice().sort().join()===sched.slice().sort().join()){clearDayOverride(ds);return;}
+  setDayPlan(ds,cur);
+}
 
 function setDayLog(ds,status){
   if(status){S.dlog[ds]=status;}else{delete S.dlog[ds];}
   lsSave(K.DLOG,S.dlog);
+  recordPlan(ds,status);
   S.editDate=null;
   calcStreak();
   render();
